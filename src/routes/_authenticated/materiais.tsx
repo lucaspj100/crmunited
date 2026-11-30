@@ -32,6 +32,8 @@ import {
 import { ConfirmPaymentDialog, StatusChangeDialog } from "@/components/materiais/MaterialDialogs";
 import { MaterialFormFields, emptyMaterialForm, parseValue, type MaterialFormState } from "@/components/materiais/MaterialFormFields";
 
+const TEAM_EXCLUDED_IDS = new Set(["8aa64c51-53fb-4b4c-b2e2-6641f52fd912"]); // Rodrigo Polizel
+
 export const Route = createFileRoute("/_authenticated/materiais")({
   component: MateriaisPage,
   head: () => ({
@@ -124,7 +126,9 @@ function MateriaisPage() {
 
   const mine = useMemo(() => visible.filter((r) => r.seller_id === user?.id), [visible, user?.id]);
   const myTotals = aggregate(mine);
-  const teamTotals = aggregate(visible);
+  // Fora da equipe (usa o CRM, mas não entra na contabilidade da equipe).
+  const teamRows = useMemo(() => visible.filter((r) => !TEAM_EXCLUDED_IDS.has(r.seller_id)), [visible]);
+  const teamTotals = aggregate(teamRows);
 
   const sellers = useMemo(() => {
     const map = new Map<string, string>();
@@ -134,7 +138,7 @@ function MateriaisPage() {
 
   const ranking = useMemo(() => {
     const map = new Map<string, MaterialSaleRow[]>();
-    for (const r of visible) {
+    for (const r of teamRows) {
       const arr = map.get(r.seller_id) ?? [];
       arr.push(r);
       map.set(r.seller_id, arr);
@@ -147,7 +151,7 @@ function MateriaisPage() {
         goal: goals.find((g) => g.goal_type === "individual" && g.seller_id === id)?.minimum_amount ?? null,
       }))
       .sort((a, b) => b.totals.validTotal - a.totals.validTotal);
-  }, [visible, goals]);
+  }, [teamRows, goals]);
 
   const myGoal = goals.find((g) => g.goal_type === "individual" && g.seller_id === user?.id)?.minimum_amount ?? null;
   const teamGoal = goals.find((g) => g.goal_type === "team")?.minimum_amount ?? null;
