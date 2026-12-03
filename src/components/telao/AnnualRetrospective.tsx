@@ -58,7 +58,7 @@ export function AnnualRetrospective({ teamId, today }: { teamId: string | null; 
   const completedMonth = year === currentYear ? Number(today.slice(5, 7)) - 1 : 12;
   const contracts = useQuery({
     queryKey: ["annual_contract_estimates", year, today, teamId, query.dataUpdatedAt],
-    queryFn: () => fetchEstimatedContracts(year, today, query.data ?? []),
+    queryFn: () => fetchEstimatedContracts(year, teamId, query.data ?? []),
     enabled: query.isSuccess,
     staleTime: 10 * 60_000,
     refetchOnWindowFocus: false,
@@ -67,11 +67,11 @@ export function AnnualRetrospective({ teamId, today }: { teamId: string | null; 
   const awards = useMemo(() => annualAwards(query.data ?? [], completedMonth), [query.data, completedMonth]);
   const total = useMemo(() => annualRows(query.data ?? []).reduce((n, r) => n + r.matriculas, 0), [query.data]);
   const contractAward: AnnualAward = {
-    key: "contracts", title: "Maiores contratos · estimativa", unit: "BRL",
+    key: "contracts", title: "Vendedor do maior contrato · estimativa", unit: "BRL",
     value: contracts.data?.[0]?.value ?? 0,
-    winners: contracts.data?.[0] ? [contracts.data[0].seller] : [],
+    winners: (contracts.data ?? []).filter((contract) => contract.value === contracts.data?.[0]?.value).map((contract) => contract.seller),
     ranking: (contracts.data ?? []).map((contract, _index, entries) => ({ row: contract.seller, value: contract.value, position: entries.findIndex((entry) => entry.value === contract.value) + 1 })),
-    detail: "Matrícula + material + 18 mensalidades · estimativa, não receita recebida. Coroa pendente de validação dos valores.",
+    detail: "Vendedores classificados pelo maior contrato de cada um, não pela soma das vendas. Matrícula + material + 18 mensalidades · estimativa, não receita recebida. Coroa pendente de validação dos valores.",
   };
   return <section aria-label="Retrospectiva anual" className="space-y-6">
     <header className="flex flex-wrap items-end justify-between gap-4 border-b border-telao-border pb-6">
@@ -91,7 +91,7 @@ export function AnnualRetrospective({ teamId, today }: { teamId: string | null; 
     {query.isPending ? <div role="status" className="py-16 text-center text-primary-foreground/65">Reunindo as conquistas do ano…</div> : query.isError ? <div role="alert" className="py-12 text-center text-telao-red">Não foi possível carregar a retrospectiva. Tente atualizar.</div> : <>
       <div className="flex items-center gap-4 py-2"><Trophy className="h-10 w-10 text-telao-gold" /><div><p className="text-3xl font-black tabular-nums text-primary-foreground">{total.toLocaleString("pt-BR")}</p><p className="text-sm text-primary-foreground/60">matrículas da equipe no ano</p></div></div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {contracts.isPending || contracts.isError ? <article className="flex min-h-72 flex-col items-center rounded-lg border border-telao-border bg-telao-card p-6 text-center"><h3 className="text-sm font-bold uppercase text-telao-gold">Maiores contratos · estimativa</h3><p role={contracts.isError ? "alert" : "status"} className="my-auto text-sm text-primary-foreground/60">{contracts.isError ? "Não foi possível carregar os valores." : "Calculando estimativas…"}</p></article> : <AwardCard key={`contracts-${year}-${teamId}`} award={contractAward} tone="text-telao-gold" crowned={false} />}
+        {contracts.isPending || contracts.isError ? <article className="flex min-h-72 flex-col items-center rounded-lg border border-telao-border bg-telao-card p-6 text-center"><h3 className="text-sm font-bold uppercase text-telao-gold">Vendedor do maior contrato · estimativa</h3><p role={contracts.isError ? "alert" : "status"} className="my-auto text-sm text-primary-foreground/60">{contracts.isError ? "Não foi possível carregar os valores." : "Calculando estimativas…"}</p></article> : <AwardCard key={`contracts-${year}-${teamId}`} award={contractAward} tone="text-telao-gold" crowned={false} />}
         {awards.map((award, index) => <AwardCard key={`${award.key}-${year}-${teamId}`} award={award} tone={tones[index] ?? "text-telao-gold"} />)}
       </div>
     </>}

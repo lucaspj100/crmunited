@@ -1,10 +1,31 @@
 import { describe, it, expect } from "vitest";
-import { annualAwards, annualRows, retrospectiveEligible, estimatedContractValue, type MonthResult } from "./annual-retrospective";
+import { annualAwards, annualRows, retrospectiveEligible, estimatedContractValue, rankContractSellers, type MonthResult } from "./annual-retrospective";
 import type { ProductivityRow } from "./productivity";
 function row(id: string, matriculas: number, extra: Partial<ProductivityRow> = {}): ProductivityRow {
   return { vendedor_id: id, nome: id, email: "", avatar_url: null, leads_novos_atribuidos: 0, leads_trabalhados: 0, ligacoes_feitas: 0, ligacoes_atendidas: 0, interessados_gerados: 0, entrevistas_marcadas: 0, entrevistas_realizadas: 0, matriculas, perdidos: 0, whatsapps_checkout: 0, linkedins_checkout: 0, checkout_today_done: false, checkout_today_at: null, ...extra };
 }
 describe("retrospectiva anual", () => {
+  it("classifica vendedores pelo maior contrato individual sem repetir o vendedor", () => {
+    const contracts = [
+      { id: "a1", seller: row("A", 3), value: 9340 },
+      { id: "a2", seller: row("A", 3), value: 9288 },
+      { id: "a3", seller: row("A", 3), value: 9196 },
+      { id: "b1", seller: row("B", 1), value: 9300 },
+      { id: "c1", seller: row("C", 1), value: 9000 },
+      { id: "d1", seller: row("D", 1), value: 8000 },
+    ];
+    expect(rankContractSellers(contracts).map((c) => [c.seller.vendedor_id, c.value])).toEqual([["A", 9340], ["B", 9300], ["C", 9000]]);
+  });
+  it("preserva vendedores empatados nas três primeiras posições de contratos", () => {
+    expect(rankContractSellers(["D", "C", "B", "A"].map((id) => ({ id, seller: row(id, 1), value: id === "A" || id === "B" ? 9340 : 9000 }))).map((c) => c.seller.vendedor_id)).toEqual(["A", "B", "C", "D"]);
+  });
+  it("exclui dos contratos vendedores fora das análises e valores inválidos", () => {
+    expect(rankContractSellers([
+      { id: "excluded", seller: row("Rodrigo Polizel", 1), value: 20000 },
+      { id: "invalid", seller: row("A", 1), value: NaN },
+      { id: "valid", seller: row("B", 1), value: 9340 },
+    ]).map((c) => c.id)).toEqual(["valid"]);
+  });
   it("estima contrato com matrícula + 18 mensalidades + material", () => {
     expect(estimatedContractValue({ enrollment_value: 299, monthly_fee: 228, material_value: 1428 })).toBe(5831);
   });

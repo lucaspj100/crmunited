@@ -1,4 +1,5 @@
 # Retrospectiva do Telão
+- [x] Classificar contratos por vendedores distintos usando o maior contrato individual; verificar campeão e Top 3 com sessão real.
 - [x] Exibir campeão dos contratos em destaque e abas Campeão/Top 3 em cada categoria, preservando cálculos; conferir todas as oito categorias com sessão real e celular.
 - [x] Criar aba anual com fotos e coroas, totais, empates e filtros de equipe.
 - [x] Validar matrículas, interessados, conversão, evolução e destaques adicionais.

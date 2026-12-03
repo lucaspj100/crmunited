@@ -19,6 +19,19 @@ export type AnnualAward = {
   winners: ProductivityRow[];
   ranking: { row: ProductivityRow; value: number; position: number }[];
 };
+export type EstimatedContract = { id: string; seller: ProductivityRow; value: number };
+export function rankContractSellers(contracts: EstimatedContract[]): EstimatedContract[] {
+  const best = new Map<string, EstimatedContract>();
+  for (const contract of contracts) {
+    if (!retrospectiveEligible(contract.seller.nome) || !Number.isFinite(contract.value) || contract.value <= 0) continue;
+    const current = best.get(contract.seller.vendedor_id);
+    if (!current || contract.value > current.value || (contract.value === current.value && contract.id.localeCompare(current.id) < 0)) {
+      best.set(contract.seller.vendedor_id, contract);
+    }
+  }
+  const sorted = Array.from(best.values()).sort((a, b) => b.value - a.value || a.seller.nome.localeCompare(b.seller.nome) || a.seller.vendedor_id.localeCompare(b.seller.vendedor_id));
+  return sorted.filter((entry) => sorted.findIndex((other) => other.value === entry.value) < 3);
+}
 const metrics = ["ligacoes_feitas", "ligacoes_atendidas", "interessados_gerados", "entrevistas_marcadas", "entrevistas_realizadas", "matriculas", "linkedins_checkout", "whatsapps_checkout"] as const;
 export function annualRows(months: MonthResult[]) {
   const sellers = new Map<string, ProductivityRow>();
