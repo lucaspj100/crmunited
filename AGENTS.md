@@ -1,0 +1,1 @@
+- Telão (placar-diario) shows only team-facing content; admin diagnostics, conversion rates, daily goals and audits live in Painel ADM via `src/components/admin/AdmAnalytics.tsx`. Why: the TV must stay clean while managers keep every number.

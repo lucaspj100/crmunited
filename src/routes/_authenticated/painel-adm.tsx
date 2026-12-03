@@ -14,6 +14,7 @@ import { periodRange as sharedPeriodRange, weekRange } from "@/lib/productivity"
 import { useTeams, primaryTeamId, teamParam, ALL_TEAMS } from "@/lib/teams";
 import { ScoreSettingsCard } from "@/components/admin/ScoreSettingsCard";
 import { ScholarshipLinksCard } from "@/components/admin/ScholarshipLinksCard";
+import { AdmAnalyticsSection } from "@/components/admin/AdmAnalytics";
 
 export const Route = createFileRoute("/_authenticated/painel-adm")({ component: PainelAdm });
 
@@ -373,6 +374,7 @@ function PainelAdm() {
           </div>
         </>
       )}
+      <AdmAnalyticsSection period={period} range={range} teamId={teamParam(effectiveTeam)} teamKey={effectiveTeam} />
     </div>
   );
 }
