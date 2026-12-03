@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Crown, Trophy, Sparkles, RefreshCw, Landmark } from "lucide-react";
+import { Crown, Trophy, Sparkles, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { annualAwards, annualRows, type AnnualAward } from "@/lib/annual-retrospective";
-import { fetchAnnualMonths } from "@/lib/annual-retrospective-data";
+import { fetchAnnualMonths, fetchEstimatedContracts } from "@/lib/annual-retrospective-data";
 import { initials } from "./shared";
 
 const tones = ["text-telao-gold", "text-telao-cyan", "text-telao-green", "text-telao-orange", "text-telao-blue", "text-telao-violet", "text-telao-gold"];
@@ -42,6 +42,14 @@ export function AnnualRetrospective({ teamId, today }: { teamId: string | null; 
     retry: 1,
   });
   const completedMonth = year === currentYear ? Number(today.slice(5, 7)) - 1 : 12;
+  const contracts = useQuery({
+    queryKey: ["annual_contract_estimates", year, today, teamId, query.dataUpdatedAt],
+    queryFn: () => fetchEstimatedContracts(year, today, query.data ?? []),
+    enabled: query.isSuccess,
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  });
   const awards = useMemo(() => annualAwards(query.data ?? [], completedMonth), [query.data, completedMonth]);
   const total = useMemo(() => annualRows(query.data ?? []).reduce((n, r) => n + r.matriculas, 0), [query.data]);
   return <section aria-label="Retrospectiva anual" className="space-y-6">
@@ -63,10 +71,15 @@ export function AnnualRetrospective({ teamId, today }: { teamId: string | null; 
       <div className="flex items-center gap-4 py-2"><Trophy className="h-10 w-10 text-telao-gold" /><div><p className="text-3xl font-black tabular-nums text-primary-foreground">{total.toLocaleString("pt-BR")}</p><p className="text-sm text-primary-foreground/60">matrículas da equipe no ano</p></div></div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <article className="flex min-h-72 flex-col items-center rounded-lg border border-telao-gold/40 bg-telao-card p-6 text-center">
-          <h3 className="text-sm font-bold uppercase text-telao-gold">Maiores contratos</h3><Landmark className="my-6 h-14 w-14 text-telao-gold/60" />
-          <p className="text-base font-semibold text-primary-foreground">Total contratado</p>
-          <p className="mt-2 text-sm text-primary-foreground/60">Matrícula + material + mensalidades da duração real</p>
-          <p className="mt-auto pt-4 text-xs text-primary-foreground/55">Valores aguardando confirmação da duração e validação dos registros financeiros.</p>
+          <h3 className="text-sm font-bold uppercase text-telao-gold">Maiores contratos · estimativa</h3>
+          <p className="mt-2 text-xs text-primary-foreground/60">Matrícula + 18 mensalidades + material</p>
+          {contracts.isPending ? <p role="status" className="my-auto text-sm text-primary-foreground/60">Calculando estimativas…</p> : contracts.isError ? <p role="alert" className="my-auto text-sm text-telao-red">Não foi possível carregar os valores.</p> : !contracts.data?.length ? <p className="my-auto text-sm text-primary-foreground/60">Sem contratos com valores completos</p> : <div className="my-5 w-full space-y-4">
+            {contracts.data.map((contract) => <div key={contract.id} className="flex items-center gap-3 text-left">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-telao-bg text-primary-foreground">{contract.seller.avatar_url ? <img src={contract.seller.avatar_url} alt={contract.seller.nome} className="h-full w-full object-cover" /> : initials(contract.seller.nome)}</div>
+              <div className="min-w-0"><p className="break-words text-sm font-semibold text-primary-foreground">{contract.seller.nome.trim()}</p><p className="break-words text-lg font-bold tabular-nums text-telao-gold">{contract.value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p></div>
+            </div>)}
+          </div>}
+          <p className="mt-auto pt-4 text-xs text-primary-foreground/55">Média geral de 18 meses · não representa receita recebida nem o prazo real de cada aluno. Reconhecimento pendente de validação dos valores.</p>
         </article>
         {awards.map((award, index) => <AwardCard key={award.key} award={award} tone={tones[index] ?? "text-telao-gold"} />)}
       </div>

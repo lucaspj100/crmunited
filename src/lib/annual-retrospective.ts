@@ -6,6 +6,14 @@ export function retrospectiveEligible(name: string) {
   return !excluded.some((n) => normalized === n || normalized.startsWith(`${n} `));
 }
 export type MonthResult = { month: number; rows: ProductivityRow[] };
+export const AVERAGE_CONTRACT_MONTHS = 18;
+export type ContractAmounts = { enrollment_value: number | null; monthly_fee: number | null; material_value: number | null };
+export function estimatedContractValue(amounts: ContractAmounts): number | null {
+  const values = [amounts.enrollment_value, amounts.monthly_fee, amounts.material_value];
+  if (values.some((value) => value === null || !Number.isFinite(value) || value < 0)) return null;
+  if (amounts.enrollment_value === null || amounts.monthly_fee === null || amounts.material_value === null) return null;
+  return Math.round((amounts.enrollment_value + amounts.monthly_fee * AVERAGE_CONTRACT_MONTHS + amounts.material_value) * 100) / 100;
+}
 export type AnnualAward = {
   key: string; title: string; value: number; unit: string; detail: string;
   winners: ProductivityRow[];
