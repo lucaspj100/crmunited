@@ -1,0 +1,31 @@
+import { describe, it, expect } from "vitest";
+import { annualAwards, annualRows, retrospectiveEligible, type MonthResult } from "./annual-retrospective";
+import type { ProductivityRow } from "./productivity";
+function row(id: string, matriculas: number, extra: Partial<ProductivityRow> = {}): ProductivityRow {
+  return { vendedor_id: id, nome: id, email: "", avatar_url: null, leads_novos_atribuidos: 0, leads_trabalhados: 0, ligacoes_feitas: 0, ligacoes_atendidas: 0, interessados_gerados: 0, entrevistas_marcadas: 0, entrevistas_realizadas: 0, matriculas, perdidos: 0, whatsapps_checkout: 0, linkedins_checkout: 0, checkout_today_done: false, checkout_today_at: null, ...extra };
+}
+describe("retrospectiva anual", () => {
+  it.each(["Ana C Moreira", "Pedro Burin Santana", "Marcela Borges Sagrado", "Rodrigo Polizel"])("exclui %s sem bloquear acesso", (name) => expect(retrospectiveEligible(name)).toBe(false));
+  it("soma meses e preserva empates", () => {
+    const data = [{ month: 10, rows: [row("A", 2), row("B", 3)] }, { month: 11, rows: [row("A", 4), row("B", 3)] }];
+    expect(annualRows(data).map((r) => r.matriculas)).toEqual([6, 6]);
+    expect(annualAwards(data, 11)[0]?.winners.map((r) => r.nome)).toEqual(["A", "B"]);
+  });
+  it("premia geração de interessados e não leads recebidos", () => {
+    const awards = annualAwards([{ month: 11, rows: [row("A", 1, { leads_novos_atribuidos: 500, interessados_gerados: 2 }), row("B", 1, { interessados_gerados: 10 })] }], 11);
+    expect(awards.find((a) => a.key === "interested")?.winners[0]?.nome).toBe("B");
+  });
+  it("conversão exige 20 entrevistas e não aceita razão acima de 100%", () => {
+    const awards = annualAwards([{ month: 11, rows: [row("A", 19, { entrevistas_realizadas: 19 }), row("B", 10, { entrevistas_realizadas: 20 }), row("C", 25, { entrevistas_realizadas: 20 })] }], 11);
+    expect(awards.find((a) => a.key === "conversion")?.value).toBe(50);
+    expect(awards.find((a) => a.key === "conversion")?.winners[0]?.nome).toBe("B");
+  });
+  it("evolução usa seis meses completos e ignora mês em andamento", () => {
+    const months: MonthResult[] = [1, 2, 3, 4, 5, 6, 7].map((month) => ({ month, rows: [row("A", month <= 3 ? 2 : month === 7 ? 100 : 4)] }));
+    expect(annualAwards(months, 6).find((a) => a.key === "growth")?.value).toBe(100);
+    expect(annualAwards(months.slice(0, 5), 5).find((a) => a.key === "growth")?.winners).toEqual([]);
+  });
+  it("não inventa crescimento com base zero nem coroas sem resultados", () => {
+    expect(annualAwards([], 11).every((a) => a.winners.length === 0)).toBe(true);
+  });
+});

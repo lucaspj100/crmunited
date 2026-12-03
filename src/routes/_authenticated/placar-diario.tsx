@@ -43,11 +43,20 @@ import { RankingBoard } from "@/components/telao/RankingBoard";
 import { DailyHighlights, CareerStrip } from "@/components/telao/HighlightsAndCareer";
 import { TelaoTicker } from "@/components/telao/TelaoTicker";
 import { SellerPerformancePanel, type PanelSeller } from "@/components/telao/SellerPerformancePanel";
+import { AnnualRetrospective } from "@/components/telao/AnnualRetrospective";
 
 
 
 
 export const Route = createFileRoute("/_authenticated/placar-diario")({
+  head: () => ({ meta: [
+    { title: "Telão Comercial e Retrospectiva | CRM United" },
+    { name: "description", content: "Produção da equipe United Idiomas, ranking comercial e conquistas na retrospectiva anual." },
+    { property: "og:title", content: "Telão Comercial e Retrospectiva | CRM United" },
+    { property: "og:description", content: "Resultados e reconhecimento da equipe United Idiomas." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: PlacarDiario,
 });
 
@@ -61,7 +70,7 @@ function initials(name: string) {
 function PlacarDiario() {
   const { roles, user } = useAuth();
   const isAdmin = roles.includes("admin") || roles.includes("franqueado");
-
+  const [view, setView] = useState<"live" | "annual">("live");
 
   const [period, setPeriod] = useState<Period>("hoje");
   const [customStart, setCustomStart] = useState<string>(todayIso());
@@ -90,14 +99,14 @@ function PlacarDiario() {
   const customInvalid = period === "custom" && customEnd < customStart;
 
   const { data: rowsRaw = [], dataUpdatedAt } = useQuery({
-    enabled: !customInvalid,
+    enabled: view === "live" && !customInvalid,
     queryKey: ["placar_diario", range.start, range.end, effectiveTeam],
     queryFn: () => fetchProductivity({ start: range.start, end: range.end, vendedorId: null, teamId }),
     refetchInterval: 60_000,
   });
 
   const { data: rowsPrev = [] } = useQuery({
-    enabled: compareEnabled && !customInvalid,
+    enabled: view === "live" && compareEnabled && !customInvalid,
     queryKey: ["placar_diario_prev", prevRange.start, prevRange.end, effectiveTeam],
     queryFn: () => fetchProductivity({ start: prevRange.start, end: prevRange.end, vendedorId: null, teamId }),
   });
@@ -106,6 +115,7 @@ function PlacarDiario() {
   // Realtime: atualiza assim que houver nova tentativa ou mudança de lead
   const queryClient = useQueryClient();
   useEffect(() => {
+    if (view !== "live") return;
     const refreshMission = () => {
       void queryClient.invalidateQueries({ queryKey: ["mission_month_production"] });
       void queryClient.invalidateQueries({ queryKey: ["team_goal_summary"] });
@@ -133,7 +143,7 @@ function PlacarDiario() {
       .subscribe();
 
     return () => { supabase.removeChannel(ch); };
-  }, [range.start, range.end, teamId, queryClient]);
+  }, [range.start, range.end, teamId, queryClient, view]);
 
 
   const [live, setLive] = useState<ProductivityRow[] | null>(null);
@@ -179,7 +189,7 @@ function PlacarDiario() {
   }, [teamGoalsQ.data]);
 
   const { data: monthRows = [] } = useQuery({
-    enabled: true,
+    enabled: view === "live",
     queryKey: ["placar_mes_metas", monthR.start, monthR.end, effectiveTeam],
     queryFn: () => fetchProductivity({ start: monthR.start, end: monthR.end, vendedorId: null, teamId: teamId }),
     refetchInterval: 60_000,
@@ -259,9 +269,9 @@ function PlacarDiario() {
 
   // ---- Telão: ranking Hoje / Semana / Mês e números da missão (mesmas fontes) ----
   const [rankTab, setRankTab] = useState<RankTab>("hoje");
-  const rankToday = useRankedRows("hoje", effectiveTeam, teamId);
-  const rankWeek = useRankedRows("semana", effectiveTeam, teamId);
-  const rankMonth = useRankedRows("mes", effectiveTeam, teamId);
+  const rankToday = useRankedRows("hoje", effectiveTeam, teamId, view === "live");
+  const rankWeek = useRankedRows("semana", effectiveTeam, teamId, view === "live");
+  const rankMonth = useRankedRows("mes", effectiveTeam, teamId, view === "live");
   const activeRank = rankTab === "hoje" ? rankToday : rankTab === "semana" ? rankWeek : rankMonth;
   const missionNums = useTeamMissionNumbers(teamId);
 
@@ -269,25 +279,25 @@ function PlacarDiario() {
     <div className="fixed inset-0 z-50 overflow-y-auto bg-telao-bg bg-[radial-gradient(ellipse_at_top,color-mix(in_oklab,var(--telao-blue)_14%,transparent),transparent_60%)] text-white">
       {/* Top bar */}
       <div className="sticky top-0 z-10 border-b border-telao-border bg-telao-bg/85 backdrop-blur">
-      <TelaoTicker
+      {view === "live" && <TelaoTicker
         today={rankToday.ranked}
         week={rankWeek.ranked}
         month={rankMonth.ranked}
         careerBadges={careerBadges}
         weekTarget={missionNums.weekTarget}
         weekRemaining={missionNums.weekRemaining}
-      />
+      />}
       <div className="px-3 py-3 md:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Trophy className="h-6 w-6 text-amber-400" />
             <div>
               <div className="text-xs uppercase tracking-widest text-white/60">Telão Comercial</div>
-              <div className="text-lg font-bold leading-tight">Placar Comercial — {PERIOD_LABELS[period]}</div>
+              <div className="text-lg font-bold leading-tight">{view === "live" ? `Placar Comercial — ${PERIOD_LABELS[period]}` : "Curiosidades e retrospectiva"}</div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
+            {view === "live" && <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
               <SelectTrigger className="h-9 w-[200px] border-white/20 bg-transparent text-white">
                 <SelectValue />
               </SelectTrigger>
@@ -296,7 +306,7 @@ function PlacarDiario() {
                   <SelectItem key={p} value={p}>{PERIOD_LABELS[p]}</SelectItem>
                 ))}
               </SelectContent>
-            </Select>
+            </Select>}
             {isAdmin && teams.length > 1 && (
               <Select value={effectiveTeam} onValueChange={setTeamSel}>
                 <SelectTrigger className="h-9 w-[200px] border-white/20 bg-transparent text-white">
@@ -308,7 +318,7 @@ function PlacarDiario() {
                 </SelectContent>
               </Select>
             )}
-            {period === "custom" && (
+            {view === "live" && period === "custom" && (
               <div className="flex items-end gap-2">
                 <div>
                   <Label className="text-[10px] uppercase tracking-wider text-white/60">De</Label>
@@ -336,10 +346,10 @@ function PlacarDiario() {
                 </div>
               </div>
             )}
-            <label className="flex items-center gap-2 rounded-md border border-white/20 px-3 py-1.5 text-xs text-white/80">
+            {view === "live" && <label className="flex items-center gap-2 rounded-md border border-white/20 px-3 py-1.5 text-xs text-white/80">
               <Switch checked={compareEnabled} onCheckedChange={setCompareEnabled} />
               Comparar com período anterior
-            </label>
+            </label>}
             <Button size="sm" variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10" onClick={toggleFullscreen}>
               {fullscreen ? <X className="h-4 w-4 mr-1" /> : <Maximize2 className="h-4 w-4 mr-1" />}
               {fullscreen ? "Sair" : "Modo Telão"}
@@ -364,7 +374,7 @@ function PlacarDiario() {
             </Link>
           </div>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/70">
+        {view === "live" && <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/70">
           <span>
             Período consultado: <b className="text-white">{PERIOD_LABELS[period]}</b> — {rangeLabel}
           </span>
@@ -374,11 +384,16 @@ function PlacarDiario() {
           {customInvalid && (
             <span className="text-rose-400">A data final não pode ser menor que a inicial.</span>
           )}
+        </div>}
+        <div role="tablist" aria-label="Visão do Telão" className="mt-3 flex flex-wrap gap-2">
+          <Button role="tab" aria-selected={view === "live"} aria-controls="telao-live" variant="ghost" onClick={() => setView("live")} className={view === "live" ? "bg-telao-blue text-primary-foreground" : "text-primary-foreground/60"}><Trophy className="mr-2 h-4 w-4" />Placar ao vivo</Button>
+          <Button role="tab" aria-selected={view === "annual"} aria-controls="telao-annual" variant="ghost" onClick={() => setView("annual")} className={view === "annual" ? "bg-telao-gold/20 text-telao-gold" : "text-primary-foreground/60"}><Crown className="mr-2 h-4 w-4" />Curiosidades e retrospectiva</Button>
         </div>
       </div>
       </div>
 
       <div className="px-3 py-5 md:px-6 space-y-5 max-w-[1800px] mx-auto">
+        {view === "annual" ? <div id="telao-annual" role="tabpanel"><AnnualRetrospective teamId={teamId} today={now.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" })} /></div> : <div id="telao-live" role="tabpanel" className="space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <div className="text-xs uppercase tracking-[0.25em] text-white/50">{dateLabel}</div>
@@ -466,7 +481,7 @@ function PlacarDiario() {
         )}
           </div>
         </details>
-
+        </div>}
       </div>
 
       <SellerDetailDialog
