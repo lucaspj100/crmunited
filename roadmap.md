@@ -1,5 +1,5 @@
 # Retrospectiva do Telão
-- [ ] Adicionar categoria de soma dos contratos por vendedor com campeão e Top 3, compartilhando a leitura e curadoria existentes; testar e conferir com sessão real.
+- [x] Adicionar categoria de soma dos contratos por vendedor com campeão e Top 3, compartilhando a leitura e curadoria existentes; testar e conferir com sessão real.
 - [x] Aplicar na retrospectiva os valores confirmados: material de Thayna R$ 1.668 e mensalidade de Elaine R$ 248, sem alterar cadastros; verificar Top 3.
 - [x] Classificar contratos por vendedores distintos usando o maior contrato individual; verificar campeão e Top 3 com sessão real.
 - [x] Exibir campeão dos contratos em destaque e abas Campeão/Top 3 em cada categoria, preservando cálculos; conferir todas as oito categorias com sessão real e celular.
