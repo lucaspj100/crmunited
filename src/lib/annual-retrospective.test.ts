@@ -18,6 +18,14 @@ describe("retrospectiva anual", () => {
     expect(annualRows(data).map((r) => r.matriculas)).toEqual([6, 6]);
     expect(annualAwards(data, 11)[0]?.winners.map((r) => r.nome)).toEqual(["A", "B"]);
   });
+  it("top 3 mantém ordem, valores e posições empatadas", () => {
+    const awards = annualAwards([{ month: 11, rows: [row("D", 1), row("B", 8), row("A", 10), row("C", 8)] }], 11);
+    expect(awards[0]?.ranking.map((r) => [r.row.nome, r.value, r.position])).toEqual([["A", 10, 1], ["B", 8, 2], ["C", 8, 2]]);
+  });
+  it("recorde mensal classifica cada vendedor pelo seu melhor mês", () => {
+    const awards = annualAwards([{ month: 10, rows: [row("A", 10), row("B", 8)] }, { month: 11, rows: [row("A", 9), row("B", 12)] }], 11);
+    expect(awards.find((a) => a.key === "record")?.ranking.map((r) => [r.row.nome, r.value])).toEqual([["B", 12], ["A", 10]]);
+  });
   it("premia geração de interessados e não leads recebidos", () => {
     const awards = annualAwards([{ month: 11, rows: [row("A", 1, { leads_novos_atribuidos: 500, interessados_gerados: 2 }), row("B", 1, { interessados_gerados: 10 })] }], 11);
     expect(awards.find((a) => a.key === "interested")?.winners[0]?.nome).toBe("B");

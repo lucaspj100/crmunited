@@ -17,6 +17,7 @@ export function estimatedContractValue(amounts: ContractAmounts): number | null 
 export type AnnualAward = {
   key: string; title: string; value: number; unit: string; detail: string;
   winners: ProductivityRow[];
+  ranking: { row: ProductivityRow; value: number; position: number }[];
 };
 const metrics = ["ligacoes_feitas", "ligacoes_atendidas", "interessados_gerados", "entrevistas_marcadas", "entrevistas_realizadas", "matriculas", "linkedins_checkout", "whatsapps_checkout"] as const;
 export function annualRows(months: MonthResult[]) {
@@ -33,7 +34,9 @@ export function annualAwards(months: MonthResult[], completedMonth: number): Ann
   const rows = annualRows(months);
   const award = (key: string, title: string, unit: string, detail: string, metric: (r: ProductivityRow) => number): AnnualAward => {
     const value = Math.max(0, ...rows.map(metric));
-    return { key, title, unit, detail, value, winners: value > 0 ? rows.filter((r) => Math.abs(metric(r) - value) < 1e-8) : [] };
+    const sorted = rows.map((row) => ({ row, value: metric(row) })).filter((entry) => entry.value > 0).sort((a, b) => b.value - a.value || a.row.nome.localeCompare(b.row.nome));
+    const ranking = sorted.map((entry) => ({ ...entry, position: sorted.findIndex((other) => Math.abs(other.value - entry.value) < 1e-8) + 1 })).filter((entry) => entry.position <= 3);
+    return { key, title, unit, detail, value, winners: value > 0 ? rows.filter((r) => Math.abs(metric(r) - value) < 1e-8) : [], ranking };
   };
   const result = [
     award("enrollments", "Campeão de matrículas", "matrículas", "Matrículas registradas no ano", (r) => r.matriculas),
@@ -59,6 +62,6 @@ export function annualAwards(months: MonthResult[], completedMonth: number): Ann
   const records = months.flatMap((m) => m.rows.filter((r) => retrospectiveEligible(r.nome)).map((row) => ({ month: m.month, row })));
   const best = Math.max(0, ...records.map((r) => r.row.matriculas));
   const record = records.filter((r) => r.row.matriculas === best && best > 0);
-  result.push({ key: "record", title: "Recorde mensal", unit: "matrículas", value: best, detail: record.map((r) => `${r.row.nome.trim()}: mês ${String(r.month).padStart(2, "0")}`).join(" · ") || "Sem matrículas registradas", winners: rows.filter((r) => record.some((m) => m.row.vendedor_id === r.vendedor_id)) });
+  result.push(award("record", "Recorde mensal", "matrículas", record.map((r) => `${r.row.nome.trim()}: mês ${String(r.month).padStart(2, "0")}`).join(" · ") || "Sem matrículas registradas", (row) => Math.max(0, ...records.filter((r) => r.row.vendedor_id === row.vendedor_id).map((r) => r.row.matriculas))));
   return result;
 }
