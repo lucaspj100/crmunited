@@ -1,7 +1,21 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { annualRows, estimatedContractValue, rankContractSellers } from "./annual-retrospective";
+import { annualRows, estimatedContractValue, rankContractSellers, type ContractAmounts } from "./annual-retrospective";
 import type { ProductivityRow } from "./productivity";
+
+// Lucas confirmed these corrections on 2026-12-03 for retrospective reads only.
+// Accept the known typo or confirmed value; unexpected future edits need review.
+export function curatedContractValue(lead: ContractAmounts & { id: string }): number | null {
+  if (lead.id === "dae9225f-2038-4492-a53f-223257c73670") {
+    if (lead.material_value !== 166800 && lead.material_value !== 1668) return null;
+    return estimatedContractValue({ ...lead, material_value: 1668 });
+  }
+  if (lead.id === "8cc19d16-928e-46d3-8813-190d1c8a4233") {
+    if (lead.monthly_fee !== 1248 && lead.monthly_fee !== 248) return null;
+    return estimatedContractValue({ ...lead, monthly_fee: 248 });
+  }
+  return estimatedContractValue(lead);
+}
 
 // Team-facing aggregate only: student rows never leave the server.
 export async function readAnnualContractSellers({ data, context }: {
@@ -30,7 +44,7 @@ export async function readAnnualContractSellers({ data, context }: {
         .in("owner_id", Array.from(sellers.keys())).order("id").range(offset, offset + 499);
       if (error) throw new Error("Não foi possível consultar os contratos.");
       for (const lead of leads ?? []) {
-        const value = estimatedContractValue(lead);
+        const value = curatedContractValue(lead);
         if (value !== null && value > (best.get(lead.owner_id) ?? 0)) best.set(lead.owner_id, value);
       }
       if ((leads?.length ?? 0) < 500) break;

@@ -71,7 +71,7 @@ export function AnnualRetrospective({ teamId, today }: { teamId: string | null; 
     value: contracts.data?.[0]?.value ?? 0,
     winners: (contracts.data ?? []).filter((contract) => contract.value === contracts.data?.[0]?.value).map((contract) => contract.seller),
     ranking: (contracts.data ?? []).map((contract, _index, entries) => ({ row: contract.seller, value: contract.value, position: entries.findIndex((entry) => entry.value === contract.value) + 1 })),
-    detail: "Vendedores classificados pelo maior contrato de cada um, não pela soma das vendas. Matrícula + material + 18 mensalidades · estimativa, não receita recebida. Coroa pendente de validação dos valores.",
+    detail: "Maior contrato de cada vendedor · matrícula + material + 18 mensalidades. Estimativa, não receita recebida. Registros sob revisão não participam; coroa pendente de validação.",
   };
   return <section aria-label="Retrospectiva anual" className="space-y-6">
     <header className="flex flex-wrap items-end justify-between gap-4 border-b border-telao-border pb-6">
