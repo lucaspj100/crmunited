@@ -34,9 +34,10 @@ export async function readAnnualContractSellers({ data, context }: {
     } as never);
     if (rowsError) throw new Error("Não foi possível consultar a equipe.");
     const sellers = new Map(annualRows([{ month: 1, rows: (rows ?? []) as unknown as ProductivityRow[] }]).map((r) => [r.vendedor_id, r]));
-    if (!sellers.size) return [];
+    if (!sellers.size) return { largest: [], totals: [] };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const best = new Map<string, number>();
+    const totalCents = new Map<string, number>();
     for (let offset = 0; ; offset += 500) {
       const { data: leads, error } = await supabaseAdmin.from("leads")
         .select("id,owner_id,enrollment_value,monthly_fee,material_value")
@@ -45,12 +46,18 @@ export async function readAnnualContractSellers({ data, context }: {
       if (error) throw new Error("Não foi possível consultar os contratos.");
       for (const lead of leads ?? []) {
         const value = curatedContractValue(lead);
-        if (value !== null && value > (best.get(lead.owner_id) ?? 0)) best.set(lead.owner_id, value);
+        if (value === null || value <= 0) continue;
+        if (value > (best.get(lead.owner_id) ?? 0)) best.set(lead.owner_id, value);
+        totalCents.set(lead.owner_id, (totalCents.get(lead.owner_id) ?? 0) + Math.round(value * 100));
       }
       if ((leads?.length ?? 0) < 500) break;
     }
-    return rankContractSellers(Array.from(best).flatMap(([id, value]) => {
+    const rank = (values: Map<string, number>) => rankContractSellers(Array.from(values).flatMap(([id, value]) => {
       const seller = sellers.get(id);
       return seller ? [{ id, seller, value }] : [];
     })).map(({ seller, value }) => ({ sellerId: seller.vendedor_id, value }));
+    return {
+      largest: rank(best),
+      totals: rank(new Map(Array.from(totalCents, ([id, cents]) => [id, cents / 100]))),
+    };
 }

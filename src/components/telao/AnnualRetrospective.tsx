@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Crown, Trophy, Sparkles, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { annualAwards, annualRows, type AnnualAward } from "@/lib/annual-retrospective";
+import { annualAwards, annualRows, type AnnualAward, type EstimatedContract } from "@/lib/annual-retrospective";
 import { fetchAnnualMonths, fetchEstimatedContracts } from "@/lib/annual-retrospective-data";
 import { initials } from "./shared";
 
@@ -57,7 +57,7 @@ export function AnnualRetrospective({ teamId, today }: { teamId: string | null; 
   });
   const completedMonth = year === currentYear ? Number(today.slice(5, 7)) - 1 : 12;
   const contracts = useQuery({
-    queryKey: ["annual_contract_estimates", year, today, teamId, query.dataUpdatedAt],
+    queryKey: ["annual_contract_rankings", year, today, teamId, query.dataUpdatedAt],
     queryFn: () => fetchEstimatedContracts(year, teamId, query.data ?? []),
     enabled: query.isSuccess,
     staleTime: 10 * 60_000,
@@ -66,13 +66,16 @@ export function AnnualRetrospective({ teamId, today }: { teamId: string | null; 
   });
   const awards = useMemo(() => annualAwards(query.data ?? [], completedMonth), [query.data, completedMonth]);
   const total = useMemo(() => annualRows(query.data ?? []).reduce((n, r) => n + r.matriculas, 0), [query.data]);
-  const contractAward: AnnualAward = {
-    key: "contracts", title: "Vendedor do maior contrato · estimativa", unit: "BRL",
-    value: contracts.data?.[0]?.value ?? 0,
-    winners: (contracts.data ?? []).filter((contract) => contract.value === contracts.data?.[0]?.value).map((contract) => contract.seller),
-    ranking: (contracts.data ?? []).map((contract, _index, entries) => ({ row: contract.seller, value: contract.value, position: entries.findIndex((entry) => entry.value === contract.value) + 1 })),
-    detail: "Maior contrato de cada vendedor · matrícula + material + 18 mensalidades. Estimativa, não receita recebida. Registros sob revisão não participam; coroa pendente de validação.",
-  };
+  const contractAward = (key: string, title: string, entries: EstimatedContract[], detail: string): AnnualAward => ({
+    key, title, unit: "BRL", value: entries[0]?.value ?? 0,
+    winners: entries.filter((contract) => contract.value === entries[0]?.value).map((contract) => contract.seller),
+    ranking: entries.map((contract, _index, list) => ({ row: contract.seller, value: contract.value, position: list.findIndex((entry) => entry.value === contract.value) + 1 })),
+    detail,
+  });
+  const contractAwards = [
+    contractAward("contracts", "Vendedor do maior contrato · estimativa", contracts.data?.largest ?? [], "Maior contrato de cada vendedor · matrícula + material + 18 mensalidades. Estimativa, não receita recebida. Registros sob revisão não participam; coroa pendente de validação."),
+    contractAward("contract-totals", "Soma dos contratos · estimativa", contracts.data?.totals ?? [], "Soma de todos os contratos elegíveis de cada vendedor no ano · matrícula + material + 18 mensalidades por aluno. Estimativa, não receita recebida. Curadoria aplicada; coroa pendente de validação."),
+  ];
   return <section aria-label="Retrospectiva anual" className="space-y-6">
     <header className="flex flex-wrap items-end justify-between gap-4 border-b border-telao-border pb-6">
       <div>
@@ -91,7 +94,7 @@ export function AnnualRetrospective({ teamId, today }: { teamId: string | null; 
     {query.isPending ? <div role="status" className="py-16 text-center text-primary-foreground/65">Reunindo as conquistas do ano…</div> : query.isError ? <div role="alert" className="py-12 text-center text-telao-red">Não foi possível carregar a retrospectiva. Tente atualizar.</div> : <>
       <div className="flex items-center gap-4 py-2"><Trophy className="h-10 w-10 text-telao-gold" /><div><p className="text-3xl font-black tabular-nums text-primary-foreground">{total.toLocaleString("pt-BR")}</p><p className="text-sm text-primary-foreground/60">matrículas da equipe no ano</p></div></div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {contracts.isPending || contracts.isError ? <article className="flex min-h-72 flex-col items-center rounded-lg border border-telao-border bg-telao-card p-6 text-center"><h3 className="text-sm font-bold uppercase text-telao-gold">Vendedor do maior contrato · estimativa</h3><p role={contracts.isError ? "alert" : "status"} className="my-auto text-sm text-primary-foreground/60">{contracts.isError ? "Não foi possível carregar os valores." : "Calculando estimativas…"}</p></article> : <AwardCard key={`contracts-${year}-${teamId}`} award={contractAward} tone="text-telao-gold" crowned={false} />}
+        {contractAwards.map((award) => contracts.isPending || contracts.isError ? <article key={award.key} className="flex min-h-72 flex-col items-center rounded-lg border border-telao-border bg-telao-card p-6 text-center"><h3 className="text-sm font-bold uppercase text-telao-gold">{award.title}</h3><p role={contracts.isError ? "alert" : "status"} className="my-auto text-sm text-primary-foreground/60">{contracts.isError ? "Não foi possível carregar os valores." : "Calculando estimativas…"}</p></article> : <AwardCard key={`${award.key}-${year}-${teamId}`} award={award} tone="text-telao-gold" crowned={false} />)}
         {awards.map((award, index) => <AwardCard key={`${award.key}-${year}-${teamId}`} award={award} tone={tones[index] ?? "text-telao-gold"} />)}
       </div>
     </>}

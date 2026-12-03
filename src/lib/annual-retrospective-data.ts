@@ -3,14 +3,16 @@ import { isRealSeller } from "./scoring";
 import { annualRows, type EstimatedContract, type MonthResult } from "./annual-retrospective";
 import { getAnnualContractSellers } from "./annual-contracts.functions";
 
-export async function fetchEstimatedContracts(year: number, teamId: string | null, months: MonthResult[]): Promise<EstimatedContract[]> {
+export type ContractRankings = { largest: EstimatedContract[]; totals: EstimatedContract[] };
+export async function fetchEstimatedContracts(year: number, teamId: string | null, months: MonthResult[]): Promise<ContractRankings> {
   const sellers = new Map(annualRows(months).map((row) => [row.vendedor_id, row]));
-  if (sellers.size === 0) return [];
+  if (sellers.size === 0) return { largest: [], totals: [] };
   const results = await getAnnualContractSellers({ data: { year, teamId } });
-  return results.flatMap(({ sellerId, value }) => {
+  const withSellers = (entries: { sellerId: string; value: number }[]) => entries.flatMap(({ sellerId, value }) => {
     const seller = sellers.get(sellerId);
     return seller ? [{ id: sellerId, seller, value }] : [];
   });
+  return { largest: withSellers(results.largest), totals: withSellers(results.totals) };
 }
 
 // Reads only existing aggregates; bounded concurrency avoids a year of requests hitting the database at once.
