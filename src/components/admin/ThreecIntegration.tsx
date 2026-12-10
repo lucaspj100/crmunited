@@ -45,7 +45,10 @@ export function ThreecIntegration() {
     },
     onError: (error) => toast.error(error.message),
   });
-  const sellerName = (id: string | null) => query.data?.sellers.find(s => s.id === id)?.full_name ?? "Não vinculado";
+  const sellerName = (id: string | null) => {
+    const seller = query.data?.sellers.find(s => s.id === id);
+    return seller ? seller.full_name || seller.email || "Vendedor" : "Não vinculado";
+  };
   return (
     <section className="border-t border-border py-5 space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -55,7 +58,7 @@ export function ThreecIntegration() {
       {open && <>
         <form className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] items-end" onSubmit={e => { e.preventDefault(); if (agentId.trim() && sellerId) mutation.mutate({ type: "save" }); }}>
           <div className="space-y-1"><label htmlFor="threec-agent" className="text-sm font-medium">ID do agente no 3C Plus</label><Input id="threec-agent" maxLength={200} required value={agentId} onChange={e => setAgentId(e.target.value)} /></div>
-          <div className="space-y-1"><label className="text-sm font-medium" htmlFor="threec-seller">Vendedor no CRM</label><Select value={sellerId} onValueChange={setSellerId}><SelectTrigger id="threec-seller" className="w-full"><SelectValue placeholder="Selecione o cadastro de vendedor" /></SelectTrigger><SelectContent>{query.data?.sellers.map(s => <SelectItem key={s.id} value={s.id}>{s.full_name} · {s.email}</SelectItem>)}</SelectContent></Select></div>
+          <div className="space-y-1"><label className="text-sm font-medium" htmlFor="threec-seller">Vendedor no CRM</label><Select value={sellerId} onValueChange={setSellerId}><SelectTrigger id="threec-seller" className="w-full"><SelectValue placeholder="Selecione o cadastro de vendedor" /></SelectTrigger><SelectContent>{query.data?.sellers.map(s => <SelectItem key={s.id} value={s.id}>{s.full_name ? `${s.full_name} · ${s.email}` : s.email}</SelectItem>)}</SelectContent></Select></div>
           <Button disabled={mutation.isPending || !agentId.trim() || !sellerId}><Save className="h-4 w-4" />Salvar vínculo</Button>
         </form>
         {query.isLoading && <p className="text-sm text-muted-foreground">Carregando…</p>}

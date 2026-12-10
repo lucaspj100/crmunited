@@ -1,6 +1,6 @@
 # Integração 3C Plus
-- [ ] Preparar recepção segura e idempotente de histórico, com vínculo explícito entre agente e vendedor.
-- [ ] Adicionar gestão de vínculos no Painel ADM e testar permissões e duplicidades.
+- [x] Preparar recepção segura e idempotente de histórico, com vínculo explícito entre agente e vendedor.
+- [x] Adicionar gestão de vínculos no Painel ADM e testar permissões e duplicidades.
 - [ ] Ativar após publicação, configuração da chave e validação de uma chamada real do 3C Plus.
 
 # Retrospectiva do Telão
