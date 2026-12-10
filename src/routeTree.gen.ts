@@ -49,6 +49,7 @@ import { Route as AuthenticatedTarefasRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedUsuariosAcessosRouteImport } from './routes/_authenticated/usuarios-acessos'
 import { Route as ApiFindLeadByPhoneRouteImport } from './routes/api/find-lead-by-phone'
 import { Route as ApiWhatsappAccountsRouteImport } from './routes/api/whatsapp-accounts'
+import { Route as ApiPublic3cplusWebhookRouteImport } from './routes/api/public/3cplus-webhook'
 import { Route as ApiPublicFindSellerByEmailRouteImport } from './routes/api/public/find-seller-by-email'
 import { Route as ApiPublicLinkedinMessageEventRouteImport } from './routes/api/public/linkedin-message-event'
 import { Route as ApiPublicReceiveScholarshipLeadRouteImport } from './routes/api/public/receive-scholarship-lead'
@@ -276,6 +277,11 @@ const ApiWhatsappAccountsRoute = ApiWhatsappAccountsRouteImport.update({
   path: '/api/whatsapp-accounts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublic3cplusWebhookRoute = ApiPublic3cplusWebhookRouteImport.update({
+  id: '/api/public/3cplus-webhook',
+  path: '/api/public/3cplus-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicFindSellerByEmailRoute =
   ApiPublicFindSellerByEmailRouteImport.update({
     id: '/api/public/find-seller-by-email',
@@ -383,6 +389,7 @@ export interface FileRoutesByFullPath {
   '/usuarios-acessos': typeof AuthenticatedUsuariosAcessosRoute
   '/api/find-lead-by-phone': typeof ApiFindLeadByPhoneRoute
   '/api/whatsapp-accounts': typeof ApiWhatsappAccountsRouteWithChildren
+  '/api/public/3cplus-webhook': typeof ApiPublic3cplusWebhookRoute
   '/api/public/find-seller-by-email': typeof ApiPublicFindSellerByEmailRoute
   '/api/public/linkedin-message-event': typeof ApiPublicLinkedinMessageEventRoute
   '/api/public/receive-scholarship-lead': typeof ApiPublicReceiveScholarshipLeadRoute
@@ -435,6 +442,7 @@ export interface FileRoutesByTo {
   '/usuarios-acessos': typeof AuthenticatedUsuariosAcessosRoute
   '/api/find-lead-by-phone': typeof ApiFindLeadByPhoneRoute
   '/api/whatsapp-accounts': typeof ApiWhatsappAccountsRouteWithChildren
+  '/api/public/3cplus-webhook': typeof ApiPublic3cplusWebhookRoute
   '/api/public/find-seller-by-email': typeof ApiPublicFindSellerByEmailRoute
   '/api/public/linkedin-message-event': typeof ApiPublicLinkedinMessageEventRoute
   '/api/public/receive-scholarship-lead': typeof ApiPublicReceiveScholarshipLeadRoute
@@ -489,6 +497,7 @@ export interface FileRoutesById {
   '/_authenticated/usuarios-acessos': typeof AuthenticatedUsuariosAcessosRoute
   '/api/find-lead-by-phone': typeof ApiFindLeadByPhoneRoute
   '/api/whatsapp-accounts': typeof ApiWhatsappAccountsRouteWithChildren
+  '/api/public/3cplus-webhook': typeof ApiPublic3cplusWebhookRoute
   '/api/public/find-seller-by-email': typeof ApiPublicFindSellerByEmailRoute
   '/api/public/linkedin-message-event': typeof ApiPublicLinkedinMessageEventRoute
   '/api/public/receive-scholarship-lead': typeof ApiPublicReceiveScholarshipLeadRoute
@@ -543,6 +552,7 @@ export interface FileRouteTypes {
     | '/usuarios-acessos'
     | '/api/find-lead-by-phone'
     | '/api/whatsapp-accounts'
+    | '/api/public/3cplus-webhook'
     | '/api/public/find-seller-by-email'
     | '/api/public/linkedin-message-event'
     | '/api/public/receive-scholarship-lead'
@@ -595,6 +605,7 @@ export interface FileRouteTypes {
     | '/usuarios-acessos'
     | '/api/find-lead-by-phone'
     | '/api/whatsapp-accounts'
+    | '/api/public/3cplus-webhook'
     | '/api/public/find-seller-by-email'
     | '/api/public/linkedin-message-event'
     | '/api/public/receive-scholarship-lead'
@@ -648,6 +659,7 @@ export interface FileRouteTypes {
     | '/_authenticated/usuarios-acessos'
     | '/api/find-lead-by-phone'
     | '/api/whatsapp-accounts'
+    | '/api/public/3cplus-webhook'
     | '/api/public/find-seller-by-email'
     | '/api/public/linkedin-message-event'
     | '/api/public/receive-scholarship-lead'
@@ -667,6 +679,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ApiFindLeadByPhoneRoute: typeof ApiFindLeadByPhoneRoute
   ApiWhatsappAccountsRoute: typeof ApiWhatsappAccountsRouteWithChildren
+  ApiPublic3cplusWebhookRoute: typeof ApiPublic3cplusWebhookRoute
   ApiPublicFindSellerByEmailRoute: typeof ApiPublicFindSellerByEmailRoute
   ApiPublicLinkedinMessageEventRoute: typeof ApiPublicLinkedinMessageEventRoute
   ApiPublicReceiveScholarshipLeadRoute: typeof ApiPublicReceiveScholarshipLeadRoute
@@ -961,6 +974,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWhatsappAccountsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/3cplus-webhook': {
+      id: '/api/public/3cplus-webhook'
+      path: '/api/public/3cplus-webhook'
+      fullPath: '/api/public/3cplus-webhook'
+      preLoaderRoute: typeof ApiPublic3cplusWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/find-seller-by-email': {
       id: '/api/public/find-seller-by-email'
       path: '/api/public/find-seller-by-email'
@@ -1137,6 +1157,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ApiFindLeadByPhoneRoute: ApiFindLeadByPhoneRoute,
   ApiWhatsappAccountsRoute: ApiWhatsappAccountsRouteWithChildren,
+  ApiPublic3cplusWebhookRoute: ApiPublic3cplusWebhookRoute,
   ApiPublicFindSellerByEmailRoute: ApiPublicFindSellerByEmailRoute,
   ApiPublicLinkedinMessageEventRoute: ApiPublicLinkedinMessageEventRoute,
   ApiPublicReceiveScholarshipLeadRoute: ApiPublicReceiveScholarshipLeadRoute,

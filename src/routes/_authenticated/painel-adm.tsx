@@ -15,8 +15,19 @@ import { useTeams, primaryTeamId, teamParam, ALL_TEAMS } from "@/lib/teams";
 import { ScoreSettingsCard } from "@/components/admin/ScoreSettingsCard";
 import { ScholarshipLinksCard } from "@/components/admin/ScholarshipLinksCard";
 import { AdmAnalyticsSection } from "@/components/admin/AdmAnalytics";
+import { ThreecIntegration } from "@/components/admin/ThreecIntegration";
 
-export const Route = createFileRoute("/_authenticated/painel-adm")({ component: PainelAdm });
+export const Route = createFileRoute("/_authenticated/painel-adm")({
+  head: () => ({ meta: [
+    { title: "Painel ADM | CRM United" },
+    { name: "description", content: "Indicadores comerciais, análises da equipe e integração de chamadas do CRM United." },
+    { property: "og:title", content: "Painel ADM | CRM United" },
+    { property: "og:description", content: "Gestão de indicadores, equipes e chamadas do CRM United." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: PainelAdm,
+});
 
 type Period = "hoje" | "semana" | "mes" | "custom";
 
@@ -180,6 +191,7 @@ function PainelAdm() {
       <ScoreSettingsCard />
 
       <ScholarshipLinksCard />
+      <ThreecIntegration />
 
 
 

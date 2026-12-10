@@ -1,3 +1,8 @@
+# Integração 3C Plus
+- [ ] Preparar recepção segura e idempotente de histórico, com vínculo explícito entre agente e vendedor.
+- [ ] Adicionar gestão de vínculos no Painel ADM e testar permissões e duplicidades.
+- [ ] Ativar após publicação, configuração da chave e validação de uma chamada real do 3C Plus.
+
 # Retrospectiva do Telão
 - [x] Adicionar categoria de soma dos contratos por vendedor com campeão e Top 3, compartilhando a leitura e curadoria existentes; testar e conferir com sessão real.
 - [x] Aplicar na retrospectiva os valores confirmados: material de Thayna R$ 1.668 e mensalidade de Elaine R$ 248, sem alterar cadastros; verificar Top 3.
