@@ -5,7 +5,6 @@ import { Copy, Download, Loader2, Share2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useBrand } from "@/lib/brand";
 import { TEAM_SIGNATURE, initialsOf, toDataUrl } from "@/lib/achievement-share";
@@ -149,7 +148,7 @@ export function RetrospectiveShareDialog({ open, onOpenChange, award, mode, seme
         <div className="flex flex-col items-center gap-2">
           <div className="overflow-hidden rounded-xl border border-border shadow-lg" style={{ width: size.w * scale, height: size.h * scale }}>
             <div style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: size.w, height: size.h }}>
-              <ShareCard ref={cardRef} format={format} title={title} semester={semester} mode={mode} people={people} photos={photos} logo={logo} showValue={showValue && !estimate} formatValue={formatValue} crowned={crowned} estimate={estimate} />
+              <ShareCard ref={cardRef} format={format} title={title} semester={semester} mode={mode} people={people} photos={photos} logo={logo} showValue={showValue} formatValue={formatValue} crowned={crowned} estimate={estimate} />
             </div>
           </div>
           <p className="text-xs text-muted-foreground">{size.label} · {size.w}×{size.h} · {size.hint}</p>
@@ -161,10 +160,14 @@ export function RetrospectiveShareDialog({ open, onOpenChange, award, mode, seme
               {(Object.keys(SIZES) as Format[]).map((f) => <Button key={f} type="button" size="sm" variant={format === f ? "default" : "outline"} onClick={() => setFormat(f)}>{SIZES[f].label}</Button>)}
             </div>
           </div>
-          {estimate ? <p className="text-[11px] text-muted-foreground">Os valores em reais são estimativas e não aparecem na imagem.</p> : <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="retro-share-value" className="text-xs">Mostrar o número na imagem</Label>
-            <Switch id="retro-share-value" checked={showValue} onCheckedChange={setShowValue} />
-          </div>}
+          <div className="space-y-1.5">
+            <Label className="text-xs">Resultado na imagem</Label>
+            <div role="group" aria-label="Resultado na imagem" className="grid grid-cols-2 gap-1">
+              <Button type="button" size="sm" aria-pressed={showValue} variant={showValue ? "default" : "outline"} onClick={() => setShowValue(true)}>Mostrar número</Button>
+              <Button type="button" size="sm" aria-pressed={!showValue} variant={!showValue ? "default" : "outline"} onClick={() => setShowValue(false)}>Esconder número</Button>
+            </div>
+            {estimate && showValue ? <p className="text-[11px] text-muted-foreground">O valor sai marcado como estimativa na imagem.</p> : null}
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="retro-share-caption" className="text-xs">Legenda da publicação</Label>
             <Textarea id="retro-share-caption" value={caption} onChange={(e) => setCaption(e.target.value)} rows={8} className="text-xs" />
