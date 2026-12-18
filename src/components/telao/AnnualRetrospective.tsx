@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Crown, Trophy, Sparkles, RefreshCw } from "lucide-react";
+import { Crown, Trophy, Sparkles, RefreshCw, Share2 } from "lucide-react";
+import { RetrospectiveShareDialog } from "./RetrospectiveShareDialog";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { annualAwards, annualRows, currentSemester, RETROSPECTIVE_MANAGER_IDS, semesterKey, semesterLabel, semesterOptions, semesterRange, type AnnualAward, type EstimatedContract, type Semester } from "@/lib/annual-retrospective";
@@ -8,15 +9,21 @@ import { fetchSemesterMonths, fetchEstimatedContracts } from "@/lib/annual-retro
 import { initials } from "./shared";
 
 const tones = ["text-telao-gold", "text-telao-cyan", "text-telao-green", "text-telao-orange", "text-telao-blue", "text-telao-violet", "text-telao-gold"];
-function AwardCard({ award, tone, crowned = true }: { award: AnnualAward; tone: string; crowned?: boolean }) {
+function AwardCard({ award, tone, semester, crowned = true }: { award: AnnualAward; tone: string; semester: string; crowned?: boolean }) {
   const [tab, setTab] = useState<"champion" | "top3">("champion");
+  const [sharing, setSharing] = useState(false);
+  const canShare = tab === "top3" ? award.ranking.length > 0 : award.winners.length > 0;
   const format = (value: number) => award.unit === "BRL" ? value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : `${value.toLocaleString("pt-BR", { maximumFractionDigits: award.unit === "%" ? 1 : 0 })}${award.unit === "%" ? "%" : ""}`;
   return <article className="relative flex min-h-72 flex-col items-center rounded-lg border border-telao-border bg-telao-card px-5 pb-6 pt-8 text-center">
     <h3 className={`mb-3 text-sm font-bold uppercase ${tone}`}>{award.title}</h3>
-    <div role="tablist" aria-label={`Exibição · ${award.title}`} className="mb-8 flex gap-1 border-b border-telao-border pb-1">
+    <div className="mb-8 flex flex-wrap items-center justify-center gap-1 border-b border-telao-border pb-1">
+    <div role="tablist" aria-label={`Exibição · ${award.title}`} className="flex gap-1">
       <Button role="tab" aria-selected={tab === "champion"} variant="ghost" size="sm" onClick={() => setTab("champion")} className={tab === "champion" ? "bg-telao-gold/15 text-telao-gold" : "text-primary-foreground/60"}>Campeão</Button>
       <Button role="tab" aria-selected={tab === "top3"} variant="ghost" size="sm" onClick={() => setTab("top3")} className={tab === "top3" ? "bg-telao-gold/15 text-telao-gold" : "text-primary-foreground/60"}>Top 3</Button>
     </div>
+      <Button variant="ghost" size="sm" disabled={!canShare} onClick={() => setSharing(true)} aria-label={`Compartilhar nas redes sociais · ${award.title}`} title="Compartilhar no Instagram e redes sociais" className="text-primary-foreground/60 hover:text-telao-gold"><Share2 className="mr-1 h-4 w-4" />Compartilhar</Button>
+    </div>
+    {sharing && <RetrospectiveShareDialog open onOpenChange={setSharing} award={award} mode={tab} semester={semester} formatValue={(v) => `${format(v)}${award.unit !== "%" && award.unit !== "BRL" ? ` ${award.unit}` : ""}`} crowned={crowned} />}
     <div role="tabpanel" className="flex min-h-60 w-full flex-col items-center">
     {tab === "top3" ? award.ranking.length > 0 ? <ol className="w-full space-y-5 text-left">
       {award.ranking.map((entry, index) => <li key={`${entry.row.vendedor_id}-${index}`} className="flex items-center gap-2">
@@ -105,8 +112,8 @@ export function AnnualRetrospective({ teamId, today }: { teamId: string | null; 
     {query.isPending ? <div role="status" className="py-16 text-center text-primary-foreground/65">Reunindo as conquistas do semestre…</div> : query.isError ? <div role="alert" className="py-12 text-center text-telao-red">Não foi possível carregar a retrospectiva. Tente atualizar.</div> : <>
       <div className="flex items-center gap-4 py-2"><Trophy className="h-10 w-10 text-telao-gold" /><div><p className="text-3xl font-black tabular-nums text-primary-foreground">{total.toLocaleString("pt-BR")}</p><p className="text-sm text-primary-foreground/60">vendas da equipe no semestre</p></div></div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {contractAwards.map((award) => contracts.isPending || contracts.isError ? <article key={award.key} className="flex min-h-72 flex-col items-center rounded-lg border border-telao-border bg-telao-card p-6 text-center"><h3 className="text-sm font-bold uppercase text-telao-gold">{award.title}</h3><p role={contracts.isError ? "alert" : "status"} className="my-auto text-sm text-primary-foreground/60">{contracts.isError ? "Não foi possível carregar os valores." : "Calculando estimativas…"}</p></article> : <AwardCard key={`${award.key}-${semesterKey(semester)}-${teamId}`} award={award} tone="text-telao-gold" crowned={false} />)}
-        {awards.map((award, index) => <AwardCard key={`${award.key}-${semesterKey(semester)}-${teamId}`} award={award} tone={tones[index] ?? "text-telao-gold"} />)}
+        {contractAwards.map((award) => contracts.isPending || contracts.isError ? <article key={award.key} className="flex min-h-72 flex-col items-center rounded-lg border border-telao-border bg-telao-card p-6 text-center"><h3 className="text-sm font-bold uppercase text-telao-gold">{award.title}</h3><p role={contracts.isError ? "alert" : "status"} className="my-auto text-sm text-primary-foreground/60">{contracts.isError ? "Não foi possível carregar os valores." : "Calculando estimativas…"}</p></article> : <AwardCard key={`${award.key}-${semesterKey(semester)}-${teamId}`} award={award} tone="text-telao-gold" semester={semesterLabel(semester)} crowned={false} />)}
+        {awards.map((award, index) => <AwardCard key={`${award.key}-${semesterKey(semester)}-${teamId}`} award={award} tone={tones[index] ?? "text-telao-gold"} semester={semesterLabel(semester)} />)}
       </div>
     </>}
   </section>;
