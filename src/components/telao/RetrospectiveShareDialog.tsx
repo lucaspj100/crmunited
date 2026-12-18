@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useRef, useState, type ReactElement } from "react";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import { Copy, Download, Loader2, Share2 } from "lucide-react";
@@ -25,39 +25,144 @@ type CardProps = {
   logo: string | null; showValue: boolean; formatValue: (n: number) => string; crowned: boolean; estimate: boolean;
 };
 
+const GOLD = "#f5c451";
+const GOLD_DEEP = "#b8862b";
+
+function Sunburst({ size, opacity }: { size: number; opacity: number }) {
+  const rays = Array.from({ length: 28 }, (_, i) => {
+    const a = (i / 28) * Math.PI * 2;
+    const d = Math.PI / 28 / 1.6;
+    const r = size / 2;
+    const pt = (t: number) => `${r + Math.cos(t) * r * 1.5},${r + Math.sin(t) * r * 1.5}`;
+    return <polygon key={i} points={`${r},${r} ${pt(a - d)} ${pt(a + d)}`} fill="url(#ray)" />;
+  });
+  return <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ position: "absolute", opacity }}>
+    <defs><radialGradient id="ray"><stop offset="0%" stopColor={GOLD} stopOpacity="0.55" /><stop offset="70%" stopColor={GOLD} stopOpacity="0" /></radialGradient></defs>
+    {rays}
+  </svg>;
+}
+
+function Laurel({ size }: { size: number }) {
+  const c = size / 2;
+  const R = size * 0.47;
+  const leaves: ReactElement[] = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 14; i++) {
+      const deg = 98 + i * 10;
+      const t = ((side === -1 ? deg : 180 - deg) * Math.PI) / 180;
+      const x = c + Math.cos(t) * R;
+      const y = c + Math.sin(t) * R;
+      const rot = (side === -1 ? deg + 90 + 28 : 180 - deg - 90 - 28);
+      const scale = 1 - i * 0.03;
+      leaves.push(<ellipse key={`${side}-${i}`} cx={x} cy={y} rx={size * 0.06 * scale} ry={size * 0.024 * scale} transform={`rotate(${rot} ${x} ${y})`} fill={i % 2 ? GOLD : GOLD_DEEP} />);
+    }
+  }
+  return <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ position: "absolute", left: 0, top: 0 }}>{leaves}</svg>;
+}
+
+function CrownIcon({ size }: { size: number }) {
+  return <svg width={size} height={size * 0.72} viewBox="0 0 100 72">
+    <defs><linearGradient id="crown" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#ffe9a8" /><stop offset="100%" stopColor={GOLD_DEEP} /></linearGradient></defs>
+    <path d="M6 22 L28 44 L50 6 L72 44 L94 22 L86 62 L14 62 Z" fill="url(#crown)" stroke="#fff3c4" strokeWidth="2" strokeLinejoin="round" />
+    <rect x="14" y="62" width="72" height="9" rx="3" fill={GOLD_DEEP} />
+    {[6, 50, 94].map((x, i) => <circle key={i} cx={x} cy={i === 1 ? 6 : 22} r="6" fill="#fff3c4" />)}
+  </svg>;
+}
+
+function Sparkles({ w, h, seed }: { w: number; h: number; seed: number }) {
+  const pts = Array.from({ length: 26 }, (_, i) => {
+    const r = (n: number) => { const x = Math.sin(seed * 97 + i * 13.37 + n * 7.1) * 10000; return x - Math.floor(x); };
+    return { x: r(1) * w, y: r(2) * h, s: 3 + r(3) * 9, o: 0.25 + r(4) * 0.6 };
+  });
+  return <svg width={w} height={h} style={{ position: "absolute", inset: 0 }}>
+    {pts.map((p, i) => <path key={i} d={`M${p.x} ${p.y - p.s * 2} Q${p.x} ${p.y} ${p.x + p.s * 2} ${p.y} Q${p.x} ${p.y} ${p.x} ${p.y + p.s * 2} Q${p.x} ${p.y} ${p.x - p.s * 2} ${p.y} Q${p.x} ${p.y} ${p.x} ${p.y - p.s * 2}Z`} fill={GOLD} opacity={p.o} />)}
+  </svg>;
+}
+
 const ShareCard = forwardRef<HTMLDivElement, CardProps>(function ShareCard(p, ref) {
   const { w, h } = SIZES[p.format];
   const story = p.format === "story";
-  const u = 1080 / 1080;
-  const photo = (person: Person, size: number, color: string) => <div style={{ width: size, height: size, borderRadius: "50%", overflow: "hidden", border: `${8 * u}px solid ${color}`, boxShadow: `0 0 ${50 * u}px ${color}55`, background: "linear-gradient(135deg,#1e3a8a,#0f172a)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-    {p.photos[person.id] ? <img src={p.photos[person.id] ?? ""} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span style={{ fontSize: size * 0.34, fontWeight: 900, color: "#fff" }}>{initialsOf(person.nome)}</span>}
-  </div>;
-  return <div ref={ref} style={{ width: w, height: h, background: "radial-gradient(circle at 50% 30%, #1e2a52 0%, #0b1226 60%, #060a17 100%)", color: "#fff", fontFamily: "Inter, system-ui, sans-serif", display: "flex", flexDirection: "column", alignItems: "center", padding: story ? "120px 80px" : "60px 70px", boxSizing: "border-box", textAlign: "center" }}>
-    {p.logo ? <img src={p.logo} alt="" style={{ height: story ? 110 : 70, objectFit: "contain", marginBottom: story ? 50 : 24 }} /> : null}
-    <div style={{ fontSize: story ? 34 : 26, letterSpacing: 6, fontWeight: 800, color: "#f4c542" }}>RETROSPECTIVA · {p.semester.toUpperCase()}</div>
-    <div style={{ fontSize: story ? 78 : 56, fontWeight: 900, lineHeight: 1.05, marginTop: story ? 40 : 18, textTransform: "uppercase" }}>{p.mode === "top3" ? `Top 3 · ${p.title}` : p.title}</div>
-    {p.estimate ? <div style={{ fontSize: story ? 26 : 20, color: "#ffffff99", marginTop: 12 }}>Estimativa com base nos registros do CRM</div> : null}
-    <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: story ? 50 : 22, width: "100%" }}>
-      {p.mode === "champion" ? <div style={{ display: "flex", gap: 40, justifyContent: "center", flexWrap: "wrap" }}>
-        {p.people.map((person) => <div key={person.id} style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-          {p.crowned ? <div style={{ fontSize: story ? 110 : 70, lineHeight: 1, marginBottom: -10 }}>👑</div> : null}
-          {photo(person, (story ? 440 : 300) / Math.max(1, Math.min(p.people.length, 2)), "#f4c542")}
-          <div style={{ fontSize: story ? 64 : 44, fontWeight: 900, marginTop: 30 }}>{person.nome.trim()}</div>
-        </div>)}
-        {p.showValue && p.people[0] ? <div style={{ width: "100%", fontSize: story ? 110 : 76, fontWeight: 900, color: "#f4c542", marginTop: 10 }}>{p.formatValue(p.people[0].value)}</div> : null}
-      </div> : p.people.map((person) => {
-        const color = MEDAL[person.position - 1] ?? "#f4c542";
-        return <div key={person.id} style={{ display: "flex", alignItems: "center", gap: story ? 40 : 28, width: "100%", background: "#ffffff0d", border: `2px solid ${color}55`, borderRadius: 32, padding: story ? "32px 40px" : "18px 30px", textAlign: "left" }}>
-          <div style={{ fontSize: story ? 80 : 56, fontWeight: 900, color, width: story ? 120 : 90 }}>{person.position}º</div>
-          {photo(person, story ? 200 : 130, color)}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: story ? 52 : 40, fontWeight: 900, lineHeight: 1.1 }}>{person.nome.trim()}</div>
-            {p.showValue ? <div style={{ fontSize: story ? 46 : 34, fontWeight: 800, color }}>{p.formatValue(person.value)}</div> : null}
-          </div>
-        </div>;
-      })}
+  const k = story ? 1 : 0.6;
+  const avatar = (person: Person, size: number, ring: string) => <div style={{ width: size, height: size, borderRadius: "50%", padding: size * 0.035, background: `linear-gradient(160deg, #fff3c4, ${ring} 45%, ${GOLD_DEEP})`, boxShadow: `0 ${size * 0.06}px ${size * 0.2}px #00000088, 0 0 ${size * 0.25}px ${ring}55`, boxSizing: "border-box", flexShrink: 0 }}>
+    <div style={{ width: "100%", height: "100%", borderRadius: "50%", overflow: "hidden", background: "linear-gradient(135deg,#1e3a8a,#0f172a)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      {p.photos[person.id] ? <img src={p.photos[person.id] ?? ""} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span style={{ fontSize: size * 0.32, fontWeight: 900, color: "#fff" }}>{initialsOf(person.nome)}</span>}
     </div>
-    <div style={{ fontSize: story ? 36 : 26, letterSpacing: 8, fontWeight: 900, color: "#f4c542" }}>{TEAM_SIGNATURE}</div>
+  </div>;
+  const podium = p.mode === "top3" && p.people.length === 3 && p.people.map((x) => x.position).join() === "1,2,3";
+  const headline = p.mode === "top3" ? "Top 3" : p.people.length > 1 ? "Destaques" : p.estimate ? "Destaque" : "Campeão";
+  const titleSize = (story ? 92 : 60) * (p.title.length > 22 ? 0.82 : 1);
+
+  const champion = () => {
+    const many = p.people.length > 1;
+    const size = (story ? 560 : 330) * (many ? 0.62 : 1);
+    return <div style={{ display: "flex", gap: 50 * k, justifyContent: "center", flexWrap: "wrap" }}>
+      {p.people.map((person) => <div key={person.id} style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+        <div style={{ position: "relative", width: size * 1.32, height: size * 1.32, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Laurel size={size * 1.32} />
+          {p.crowned ? <div style={{ position: "absolute", top: -size * 0.12, left: "50%", transform: "translateX(-50%) rotate(-4deg)", filter: "drop-shadow(0 8px 16px #0009)" }}><CrownIcon size={size * 0.38} /></div> : null}
+          {avatar(person, size, GOLD)}
+        </div>
+        <div style={{ marginTop: 18 * k, fontSize: (many ? 46 : 68) * k, fontWeight: 900, letterSpacing: -1, textShadow: "0 4px 20px #000a" }}>{person.nome.trim()}</div>
+      </div>)}
+    </div>;
+  };
+
+  const podiumView = () => {
+    const order = [p.people[1], p.people[0], p.people[2]];
+    const heights = [story ? 260 : 130, story ? 360 : 180, story ? 200 : 100];
+    const colors = [MEDAL[1] ?? GOLD, MEDAL[0] ?? GOLD, MEDAL[2] ?? GOLD];
+    return <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 24 * k, width: "100%" }}>
+      {order.map((person, i) => person ? <div key={person.id} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center" }}>
+        {i === 1 && p.crowned ? <div style={{ marginBottom: -8 * k }}><CrownIcon size={(story ? 130 : 80)} /></div> : null}
+        {avatar(person, story ? (i === 1 ? 340 : 260) : (i === 1 ? 170 : 126), colors[i] ?? GOLD)}
+        <div style={{ marginTop: 18 * k, fontSize: (i === 1 ? 42 : 36) * k, fontWeight: 900, lineHeight: 1.1, minHeight: 92 * k }}>{person.nome.trim()}</div>
+        {p.showValue ? <div style={{ fontSize: 36 * k, fontWeight: 900, color: colors[i] }}>{p.formatValue(person.value)}</div> : null}
+        <div style={{ marginTop: 16 * k, width: "100%", height: heights[i], borderRadius: `${24 * k}px ${24 * k}px 0 0`, background: `linear-gradient(180deg, ${colors[i]} 0%, ${colors[i]}55 55%, #ffffff05 100%)`, display: "flex", justifyContent: "center", paddingTop: 18 * k, boxSizing: "border-box", boxShadow: `inset 0 2px 0 #ffffffaa` }}>
+          <span style={{ fontSize: (i === 1 ? 120 : 96) * k, fontWeight: 900, color: "#0b1226", lineHeight: 1 }}>{person.position}º</span>
+        </div>
+      </div> : null)}
+    </div>;
+  };
+
+  const listView = () => <div style={{ display: "flex", flexDirection: "column", gap: 26 * k, width: "100%" }}>
+    {p.people.map((person) => {
+      const color = MEDAL[person.position - 1] ?? GOLD;
+      return <div key={person.id} style={{ display: "flex", alignItems: "center", gap: 34 * k, background: "linear-gradient(90deg, #ffffff14, #ffffff05)", border: `2px solid ${color}66`, borderRadius: 999, padding: `${16 * k}px ${40 * k}px ${16 * k}px ${16 * k}px`, textAlign: "left" }}>
+        {avatar(person, 170 * k, color)}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 46 * k, fontWeight: 900, lineHeight: 1.1 }}>{person.nome.trim()}</div>
+          {p.showValue ? <div style={{ fontSize: 38 * k, fontWeight: 800, color }}>{p.formatValue(person.value)}</div> : null}
+        </div>
+        <div style={{ fontSize: 90 * k, fontWeight: 900, color }}>{person.position}º</div>
+      </div>;
+    })}
+  </div>;
+
+  return <div ref={ref} style={{ position: "relative", overflow: "hidden", width: w, height: h, background: "radial-gradient(ellipse at 50% 38%, #24336b 0%, #0d1530 48%, #05070f 100%)", color: "#fff", fontFamily: "Inter, system-ui, sans-serif", boxSizing: "border-box", textAlign: "center" }}>
+    <div style={{ position: "absolute", left: "50%", top: story ? "46%" : "52%", transform: "translate(-50%,-50%)", width: 1600, height: 1600, display: "flex", alignItems: "center", justifyContent: "center" }}><Sunburst size={1600} opacity={0.55} /></div>
+    <Sparkles w={w} h={h} seed={p.title.length + p.people.length} />
+    <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: h * 0.35, background: "linear-gradient(0deg, #05070f 10%, #05070f00)" }} />
+    <div style={{ position: "absolute", inset: 28 * k, border: `2px solid ${GOLD}66`, borderRadius: 36 * k }} />
+    <div style={{ position: "absolute", inset: 40 * k, border: `1px solid ${GOLD}33`, borderRadius: 28 * k }} />
+    <div style={{ position: "relative", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", padding: story ? "110px 90px 100px" : "60px 80px 50px", boxSizing: "border-box" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 18 * k, fontSize: story ? 30 : 22, letterSpacing: story ? 5 : 5, whiteSpace: "nowrap", fontWeight: 800, color: GOLD }}>
+        <span style={{ width: 50 * k, height: 2, background: GOLD }} />RETROSPECTIVA · {p.semester.toUpperCase()}<span style={{ width: 50 * k, height: 2, background: GOLD }} />
+      </div>
+      <div style={{ marginTop: 26 * k, fontSize: (story ? 46 : 32), fontWeight: 700, letterSpacing: 14 * k, color: "#ffffffcc", textTransform: "uppercase" }}>{headline}</div>
+      <div style={{ marginTop: 4, fontSize: titleSize, fontWeight: 900, lineHeight: 1, letterSpacing: -2, textTransform: "uppercase", color: "#fff6d8", textShadow: `0 0 40px ${GOLD}66, 0 6px 0 ${GOLD_DEEP}` }}>{p.title}</div>
+      {p.estimate ? <div style={{ marginTop: 18 * k, fontSize: 26 * k + 4, color: "#ffffffa0", border: "1px solid #ffffff40", borderRadius: 999, padding: `${6 * k}px ${22 * k}px` }}>Estimativa com base nos registros do CRM</div> : null}
+      <div style={{ flex: 1, width: "100%", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center" }}>
+        {p.mode === "champion" ? champion() : podium ? podiumView() : listView()}
+        {p.mode === "champion" && p.showValue && p.people[0] ? <div style={{ marginTop: 26 * k, padding: `${14 * k}px ${54 * k}px`, borderRadius: 999, background: `linear-gradient(180deg, #ffe9a8, ${GOLD} 50%, ${GOLD_DEEP})`, color: "#0b1226", fontSize: (story ? 96 : 64), fontWeight: 900, boxShadow: `0 10px 40px ${GOLD}55` }}>{p.formatValue(p.people[0].value)}</div> : null}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 24 * k }}>
+        {p.logo ? <div style={{ width: 96 * k + 10, height: 96 * k + 10, borderRadius: "50%", overflow: "hidden", border: `3px solid ${GOLD}`, background: "#000", display: "flex", alignItems: "center", justifyContent: "center" }}><img src={p.logo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div> : null}
+        <div style={{ textAlign: "left" }}>
+          <div style={{ fontSize: 34 * k + 4, letterSpacing: 8 * k, fontWeight: 900, color: GOLD }}>{TEAM_SIGNATURE}</div>
+          <div style={{ fontSize: 22 * k + 4, color: "#ffffffaa", letterSpacing: 2 }}>Fanáticos por resultado. Obcecados por evolução.</div>
+        </div>
+      </div>
+    </div>
   </div>;
 });
 
