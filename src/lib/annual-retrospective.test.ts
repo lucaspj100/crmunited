@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { annualAwards, annualRows, retrospectiveEligible, estimatedContractValue, rankContractSellers, type MonthResult } from "./annual-retrospective";
+import { annualAwards, annualRows, retrospectiveEligible, semesterRange, semesterOptions, RETROSPECTIVE_MANAGER_IDS, estimatedContractValue, rankContractSellers, type MonthResult } from "./annual-retrospective";
 import type { ProductivityRow } from "./productivity";
 function row(id: string, matriculas: number, extra: Partial<ProductivityRow> = {}): ProductivityRow {
   return { vendedor_id: id, nome: id, email: "", avatar_url: null, leads_novos_atribuidos: 0, leads_trabalhados: 0, ligacoes_feitas: 0, ligacoes_atendidas: 0, interessados_gerados: 0, entrevistas_marcadas: 0, entrevistas_realizadas: 0, matriculas, perdidos: 0, whatsapps_checkout: 0, linkedins_checkout: 0, checkout_today_done: false, checkout_today_at: null, ...extra };
@@ -63,5 +63,19 @@ describe("retrospectiva anual", () => {
   });
   it("não inventa crescimento com base zero nem coroas sem resultados", () => {
     expect(annualAwards([], 11).every((a) => a.winners.length === 0)).toBe(true);
+  });
+  it("2º semestre 2026 começa em junho, quando o trabalho começou, e vai até hoje", () => {
+    expect(semesterRange({ year: 2026, half: 2 }, "2026-12-18")).toEqual({ start: "2026-06-01", end: "2026-12-18", months: [6, 7, 8, 9, 10, 11, 12] });
+    expect(semesterRange({ year: 2026, half: 1 }, "2026-12-18")).toBeNull();
+  });
+  it("semestres seguintes seguem jan–jun e jul–dez", () => {
+    expect(semesterRange({ year: 2027, half: 1 }, "2027-03-10")).toEqual({ start: "2027-01-01", end: "2027-03-10", months: [1, 2, 3] });
+    expect(semesterOptions("2027-08-01").map((s) => `${s.half}/${s.year}`)).toEqual(["2/2027", "1/2027", "2/2026"]);
+  });
+  it("sem gestor, o Top 3 de vendas mostra os três melhores sem o Lucas", () => {
+    const lucas = Array.from(RETROSPECTIVE_MANAGER_IDS)[0] ?? "";
+    const months = [{ month: 11, rows: [row(lucas, 45), row("B", 38), row("C", 33), row("D", 20)] }];
+    expect(annualAwards(months, 11)[0]?.ranking.map((r) => r.row.vendedor_id)).toEqual([lucas, "B", "C"]);
+    expect(annualAwards(months, 11, RETROSPECTIVE_MANAGER_IDS)[0]?.ranking.map((r) => r.row.vendedor_id)).toEqual(["B", "C", "D"]);
   });
 });

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { annualRows, estimatedContractValue, rankContractSellers, type ContractAmounts } from "./annual-retrospective";
+import { annualRows, estimatedContractValue, rankContractSellers, RETROSPECTIVE_MANAGER_IDS, semesterRange, type ContractAmounts } from "./annual-retrospective";
 import type { ProductivityRow } from "./productivity";
 
 // Lucas confirmed these corrections on 2026-12-03 for retrospective reads only.
@@ -19,22 +19,23 @@ export function curatedContractValue(lead: ContractAmounts & { id: string }): nu
 
 // Team-facing aggregate only: student rows never leave the server.
 export async function readAnnualContractSellers({ data, context }: {
-  data: { year: number; teamId: string | null };
+  data: { year: number; half: 1 | 2; teamId: string | null };
   context: { supabase: SupabaseClient<Database>; userId: string };
 }) {
     const { data: roles, error: roleError } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
     if (roleError || !roles?.some((r) => ["admin", "franqueado", "vendedor"].includes(r.role))) throw new Error("Acesso não autorizado.");
     const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-    if (data.year > Number(today.slice(0, 4))) throw new Error("Ano inválido.");
-    const start = `${data.year}-01-01`;
-    const end = data.year === Number(today.slice(0, 4)) ? today : `${data.year}-12-31`;
+    const range = semesterRange({ year: data.year, half: data.half }, today);
+    if (!range) throw new Error("Semestre inválido.");
+    const { start, end } = range;
     // The existing team-facing aggregate authorizes which sellers are visible.
     const { data: rows, error: rowsError } = await context.supabase.rpc("productivity_summary" as never, {
       _start: start, _end: end, _vendedor_id: null, _team_id: data.teamId,
     } as never);
     if (rowsError) throw new Error("Não foi possível consultar a equipe.");
     const sellers = new Map(annualRows([{ month: 1, rows: (rows ?? []) as unknown as ProductivityRow[] }]).map((r) => [r.vendedor_id, r]));
-    if (!sellers.size) return { largest: [], totals: [] };
+    const empty = { largest: [], totals: [], largestWithoutManager: [], totalsWithoutManager: [] };
+    if (!sellers.size) return empty;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const best = new Map<string, number>();
     const totalCents = new Map<string, number>();
@@ -52,12 +53,15 @@ export async function readAnnualContractSellers({ data, context }: {
       }
       if ((leads?.length ?? 0) < 500) break;
     }
-    const rank = (values: Map<string, number>) => rankContractSellers(Array.from(values).flatMap(([id, value]) => {
+    const rank = (values: Map<string, number>, exclude?: ReadonlySet<string>) => rankContractSellers(Array.from(values).flatMap(([id, value]) => {
       const seller = sellers.get(id);
       return seller ? [{ id, seller, value }] : [];
-    })).map(({ seller, value }) => ({ sellerId: seller.vendedor_id, value }));
+    }), exclude).map(({ seller, value }) => ({ sellerId: seller.vendedor_id, value }));
+    const totals = new Map(Array.from(totalCents, ([id, cents]) => [id, cents / 100]));
     return {
       largest: rank(best),
-      totals: rank(new Map(Array.from(totalCents, ([id, cents]) => [id, cents / 100]))),
+      totals: rank(totals),
+      largestWithoutManager: rank(best, RETROSPECTIVE_MANAGER_IDS),
+      totalsWithoutManager: rank(totals, RETROSPECTIVE_MANAGER_IDS),
     };
 }

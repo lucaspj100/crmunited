@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Crown, Trophy, Sparkles, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { annualAwards, annualRows, type AnnualAward, type EstimatedContract } from "@/lib/annual-retrospective";
-import { fetchAnnualMonths, fetchEstimatedContracts } from "@/lib/annual-retrospective-data";
+import { annualAwards, annualRows, currentSemester, RETROSPECTIVE_MANAGER_IDS, semesterKey, semesterLabel, semesterOptions, semesterRange, type AnnualAward, type EstimatedContract, type Semester } from "@/lib/annual-retrospective";
+import { fetchSemesterMonths, fetchEstimatedContracts } from "@/lib/annual-retrospective-data";
 import { initials } from "./shared";
 
 const tones = ["text-telao-gold", "text-telao-cyan", "text-telao-green", "text-telao-orange", "text-telao-blue", "text-telao-violet", "text-telao-gold"];
@@ -46,25 +46,29 @@ function AwardCard({ award, tone, crowned = true }: { award: AnnualAward; tone: 
 }
 
 export function AnnualRetrospective({ teamId, today }: { teamId: string | null; today: string }) {
-  const currentYear = Number(today.slice(0, 4));
-  const [year, setYear] = useState(currentYear);
+  const options = useMemo(() => semesterOptions(today), [today]);
+  const [semester, setSemester] = useState<Semester>(() => options[0] ?? currentSemester(today));
+  const [withManager, setWithManager] = useState(true);
+  const range = semesterRange(semester, today);
+  const isCurrent = semesterKey(semester) === semesterKey(currentSemester(today));
   const query = useQuery({
-    queryKey: ["annual_retrospective", year, today, teamId],
-    queryFn: () => fetchAnnualMonths(year, today, teamId),
+    queryKey: ["semester_retrospective", semesterKey(semester), today, teamId],
+    queryFn: () => fetchSemesterMonths(semester, today, teamId),
     staleTime: 10 * 60_000,
     refetchOnWindowFocus: false,
     retry: 1,
   });
-  const completedMonth = year === currentYear ? Number(today.slice(5, 7)) - 1 : 12;
+  const completedMonth = isCurrent ? Number(today.slice(5, 7)) - 1 : 12;
   const contracts = useQuery({
-    queryKey: ["annual_contract_rankings", year, today, teamId, query.dataUpdatedAt],
-    queryFn: () => fetchEstimatedContracts(year, teamId, query.data ?? []),
+    queryKey: ["semester_contract_rankings", semesterKey(semester), today, teamId, query.dataUpdatedAt],
+    queryFn: () => fetchEstimatedContracts(semester, teamId, query.data ?? []),
     enabled: query.isSuccess,
     staleTime: 10 * 60_000,
     refetchOnWindowFocus: false,
     retry: 1,
   });
-  const awards = useMemo(() => annualAwards(query.data ?? [], completedMonth), [query.data, completedMonth]);
+  const exclude = useMemo(() => withManager ? new Set<string>() : RETROSPECTIVE_MANAGER_IDS, [withManager]);
+  const awards = useMemo(() => annualAwards(query.data ?? [], completedMonth, exclude), [query.data, completedMonth, exclude]);
   const total = useMemo(() => annualRows(query.data ?? []).reduce((n, r) => n + r.matriculas, 0), [query.data]);
   const contractAward = (key: string, title: string, entries: EstimatedContract[], detail: string): AnnualAward => ({
     key, title, unit: "BRL", value: entries[0]?.value ?? 0,
@@ -72,30 +76,37 @@ export function AnnualRetrospective({ teamId, today }: { teamId: string | null; 
     ranking: entries.map((contract, _index, list) => ({ row: contract.seller, value: contract.value, position: list.findIndex((entry) => entry.value === contract.value) + 1 })),
     detail,
   });
+  const contractData = withManager ? contracts.data?.withManager : contracts.data?.withoutManager;
   const contractAwards = [
-    contractAward("contracts", "Vendedor do maior contrato · estimativa", contracts.data?.largest ?? [], "Maior contrato de cada vendedor · matrícula + material + 18 mensalidades. Estimativa, não receita recebida. Registros sob revisão não participam; coroa pendente de validação."),
-    contractAward("contract-totals", "Soma dos contratos · estimativa", contracts.data?.totals ?? [], "Soma de todos os contratos elegíveis de cada vendedor no ano · matrícula + material + 18 mensalidades por aluno. Estimativa, não receita recebida. Curadoria aplicada; coroa pendente de validação."),
+    contractAward("contracts", "Vendedor do maior contrato · estimativa", contractData?.largest ?? [], "Maior contrato de cada vendedor no semestre · taxa de entrada + material + 18 mensalidades. Estimativa, não receita recebida. Registros sob revisão não participam; coroa pendente de validação."),
+    contractAward("contract-totals", "Soma dos contratos · estimativa", contractData?.totals ?? [], "Soma de todos os contratos elegíveis de cada vendedor no semestre · taxa de entrada + material + 18 mensalidades por aluno. Estimativa, não receita recebida. Curadoria aplicada; coroa pendente de validação."),
   ];
-  return <section aria-label="Retrospectiva anual" className="space-y-6">
+  const monthName = (m: number) => new Date(2026, m - 1, 1).toLocaleDateString("pt-BR", { month: "long" });
+  const periodText = range ? `${isCurrent ? `Semestre em andamento · de ${monthName(range.months[0] ?? 1)} até ${today.split("-").reverse().join("/")}` : `De ${monthName(range.months[0] ?? 1)} a ${monthName(range.months[range.months.length - 1] ?? 12)}`}` : "";
+  return <section aria-label="Retrospectiva do semestre" className="space-y-6">
     <header className="flex flex-wrap items-end justify-between gap-4 border-b border-telao-border pb-6">
       <div>
         <p className="mb-2 flex items-center gap-2 text-sm font-bold uppercase text-telao-gold"><Sparkles className="h-4 w-4" /> As conquistas da nossa equipe</p>
-        <h1 className="text-3xl font-black text-primary-foreground md:text-4xl">Retrospectiva {year}</h1>
-        <p className="mt-2 text-sm text-primary-foreground/60">{year === currentYear ? `Ano em andamento · até ${today.split("-").reverse().join("/")}` : "Janeiro a dezembro"} · resultados registrados no CRM</p>
+        <h1 className="text-3xl font-black text-primary-foreground md:text-4xl">Retrospectiva · {semesterLabel(semester)}</h1>
+        <p className="mt-2 text-sm text-primary-foreground/60">{periodText} · resultados registrados no CRM</p>
       </div>
-      <div className="flex items-center gap-3">
-        <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-          <SelectTrigger aria-label="Ano da retrospectiva" className="w-28 border-telao-border bg-telao-card text-primary-foreground"><SelectValue /></SelectTrigger>
-          <SelectContent>{Array.from({ length: Math.max(1, currentYear - 2026 + 1) }, (_, i) => currentYear - i).map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent>
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="Gestor no ranking" className="flex gap-1 rounded-md border border-telao-border bg-telao-card p-1">
+          <Button variant="ghost" size="sm" aria-pressed={withManager} onClick={() => setWithManager(true)} className={withManager ? "bg-telao-gold/15 text-telao-gold" : "text-primary-foreground/60"}>Com gestor no ranking</Button>
+          <Button variant="ghost" size="sm" aria-pressed={!withManager} onClick={() => setWithManager(false)} className={!withManager ? "bg-telao-gold/15 text-telao-gold" : "text-primary-foreground/60"}>Sem gestor no ranking</Button>
+        </div>
+        <Select value={semesterKey(semester)} onValueChange={(v) => { const found = options.find((o) => semesterKey(o) === v); if (found) setSemester(found); }}>
+          <SelectTrigger aria-label="Semestre da retrospectiva" className="w-44 border-telao-border bg-telao-card text-primary-foreground"><SelectValue /></SelectTrigger>
+          <SelectContent>{options.map((o) => <SelectItem key={semesterKey(o)} value={semesterKey(o)}>{semesterLabel(o)}</SelectItem>)}</SelectContent>
         </Select>
         <Button variant="ghost" size="icon" aria-label="Atualizar retrospectiva" title="Atualizar retrospectiva" disabled={query.isFetching} onClick={() => void query.refetch()} className="text-telao-cyan"><RefreshCw className={`h-4 w-4 ${query.isFetching ? "animate-spin motion-reduce:animate-none" : ""}`} /></Button>
       </div>
     </header>
-    {query.isPending ? <div role="status" className="py-16 text-center text-primary-foreground/65">Reunindo as conquistas do ano…</div> : query.isError ? <div role="alert" className="py-12 text-center text-telao-red">Não foi possível carregar a retrospectiva. Tente atualizar.</div> : <>
-      <div className="flex items-center gap-4 py-2"><Trophy className="h-10 w-10 text-telao-gold" /><div><p className="text-3xl font-black tabular-nums text-primary-foreground">{total.toLocaleString("pt-BR")}</p><p className="text-sm text-primary-foreground/60">matrículas da equipe no ano</p></div></div>
+    {query.isPending ? <div role="status" className="py-16 text-center text-primary-foreground/65">Reunindo as conquistas do semestre…</div> : query.isError ? <div role="alert" className="py-12 text-center text-telao-red">Não foi possível carregar a retrospectiva. Tente atualizar.</div> : <>
+      <div className="flex items-center gap-4 py-2"><Trophy className="h-10 w-10 text-telao-gold" /><div><p className="text-3xl font-black tabular-nums text-primary-foreground">{total.toLocaleString("pt-BR")}</p><p className="text-sm text-primary-foreground/60">vendas da equipe no semestre</p></div></div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {contractAwards.map((award) => contracts.isPending || contracts.isError ? <article key={award.key} className="flex min-h-72 flex-col items-center rounded-lg border border-telao-border bg-telao-card p-6 text-center"><h3 className="text-sm font-bold uppercase text-telao-gold">{award.title}</h3><p role={contracts.isError ? "alert" : "status"} className="my-auto text-sm text-primary-foreground/60">{contracts.isError ? "Não foi possível carregar os valores." : "Calculando estimativas…"}</p></article> : <AwardCard key={`${award.key}-${year}-${teamId}`} award={award} tone="text-telao-gold" crowned={false} />)}
-        {awards.map((award, index) => <AwardCard key={`${award.key}-${year}-${teamId}`} award={award} tone={tones[index] ?? "text-telao-gold"} />)}
+        {contractAwards.map((award) => contracts.isPending || contracts.isError ? <article key={award.key} className="flex min-h-72 flex-col items-center rounded-lg border border-telao-border bg-telao-card p-6 text-center"><h3 className="text-sm font-bold uppercase text-telao-gold">{award.title}</h3><p role={contracts.isError ? "alert" : "status"} className="my-auto text-sm text-primary-foreground/60">{contracts.isError ? "Não foi possível carregar os valores." : "Calculando estimativas…"}</p></article> : <AwardCard key={`${award.key}-${semesterKey(semester)}-${teamId}`} award={award} tone="text-telao-gold" crowned={false} />)}
+        {awards.map((award, index) => <AwardCard key={`${award.key}-${semesterKey(semester)}-${teamId}`} award={award} tone={tones[index] ?? "text-telao-gold"} />)}
       </div>
     </>}
   </section>;

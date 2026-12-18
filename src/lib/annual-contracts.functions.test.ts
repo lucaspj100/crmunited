@@ -6,7 +6,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from:
 import { readAnnualContractSellers, curatedContractValue } from "./annual-contracts.server";
 
 type Ranking = { sellerId: string; value: number }[];
-type Handler = (args: { data: { year: number; teamId: string | null }; context: { userId: string; supabase: { from: ReturnType<typeof vi.fn>; rpc: ReturnType<typeof vi.fn> } } }) => Promise<{ largest: Ranking; totals: Ranking }>;
+type Handler = (args: { data: { year: number; half: 1 | 2; teamId: string | null }; context: { userId: string; supabase: { from: ReturnType<typeof vi.fn>; rpc: ReturnType<typeof vi.fn> } } }) => Promise<{ largest: Ranking; totals: Ranking; largestWithoutManager: Ranking; totalsWithoutManager: Ranking }>;
 const handler = readAnnualContractSellers as unknown as Handler;
 function context(roles: string[], rows: Partial<ProductivityRow>[] = []) {
   return { userId: "caller", supabase: {
@@ -32,11 +32,11 @@ describe("leitura de contratos da equipe", () => {
     expect(curatedContractValue({ ...lead, id: "other" })).toBe(24264);
   });
   it("recusa contas sem papel autorizado antes de acessar contratos", async () => {
-    await expect(handler({ data: { year: 2026, teamId: null }, context: context([]) })).rejects.toThrow("Acesso não autorizado");
+    await expect(handler({ data: { year: 2026, half: 2, teamId: null }, context: context([]) })).rejects.toThrow("Acesso não autorizado");
     expect(mocks.adminFrom).not.toHaveBeenCalled();
   });
   it("não consulta contratos quando a equipe autorizada está vazia", async () => {
-    expect(await handler({ data: { year: 2026, teamId: null }, context: context(["vendedor"]) })).toEqual({ largest: [], totals: [] });
+    expect(await handler({ data: { year: 2026, half: 2, teamId: null }, context: context(["vendedor"]) })).toEqual({ largest: [], totals: [], largestWithoutManager: [], totalsWithoutManager: [] });
     expect(mocks.adminFrom).not.toHaveBeenCalled();
   });
   it("soma todos os contratos corrigidos de cada vendedor, separadamente do maior contrato", async () => {
@@ -53,11 +53,29 @@ describe("leitura de contratos da equipe", () => {
     ] });
     mocks.adminFrom.mockReturnValue(query);
     const teamId = "11111111-1111-4111-8111-111111111111";
-    expect(await handler({ data: { year: 2026, teamId }, context: ctx })).toEqual({
+    expect(await handler({ data: { year: 2026, half: 2, teamId }, context: ctx })).toEqual({
       largest: [{ sellerId: "seller-b", value: 6264 }, { sellerId: "seller-a", value: 6071 }],
       totals: [{ sellerId: "seller-a", value: 13702 }, { sellerId: "seller-b", value: 9864 }],
+      largestWithoutManager: [{ sellerId: "seller-b", value: 6264 }, { sellerId: "seller-a", value: 6071 }],
+      totalsWithoutManager: [{ sellerId: "seller-a", value: 13702 }, { sellerId: "seller-b", value: 9864 }],
     });
     expect(ctx.supabase.rpc).toHaveBeenCalledWith("productivity_summary", expect.objectContaining({ _team_id: teamId }));
     expect(query.in).toHaveBeenCalledWith("owner_id", ["seller-a", "seller-b"]);
+    expect(query.gte).toHaveBeenCalledWith("enrollment_date", "2026-06-01");
+  });
+  it("sem gestor, Lucas sai dos rankings de contratos e o próximo vendedor sobe", async () => {
+    const lucas = "aab32cad-308f-4092-8c27-a54690fa8708";
+    const ctx = context(["vendedor"], [{ vendedor_id: lucas, nome: "Lucas Pinheiro da Silva" }, { vendedor_id: "seller-b", nome: "Vendedor B" }]);
+    const query = { select: vi.fn(), eq: vi.fn(), gte: vi.fn(), lte: vi.fn(), in: vi.fn(), order: vi.fn(), range: vi.fn() };
+    for (const key of ["select", "eq", "gte", "lte", "in", "order"] as const) query[key].mockReturnValue(query);
+    query.range.mockResolvedValue({ error: null, data: [
+      { id: "s1", owner_id: lucas, enrollment_value: 0, monthly_fee: 500, material_value: 0 },
+      { id: "s2", owner_id: "seller-b", enrollment_value: 0, monthly_fee: 100, material_value: 0 },
+    ] });
+    mocks.adminFrom.mockReturnValue(query);
+    const result = await handler({ data: { year: 2026, half: 2, teamId: null }, context: ctx });
+    expect(result.largest.map((r) => r.sellerId)).toEqual([lucas, "seller-b"]);
+    expect(result.largestWithoutManager).toEqual([{ sellerId: "seller-b", value: 1800 }]);
+    expect(result.totalsWithoutManager).toEqual([{ sellerId: "seller-b", value: 1800 }]);
   });
 });
